@@ -24,13 +24,6 @@ pub struct CandleTensor {
     pub(crate) device: Device,
 }
 
-#[derive(Debug, Clone)]
-pub struct CudarcTensor {
-    pub(crate) shape: Shape,
-    pub(crate) dtype: DType,
-    pub(crate) device: Device,
-}
-
 #[cfg(feature = "metal")]
 #[derive(Clone)]
 pub struct MetalTensor {
@@ -52,9 +45,6 @@ pub trait Backend: Clone + Send + Sync + 'static {
 #[derive(Debug, Clone, Copy)]
 pub struct CandleBackend;
 
-#[derive(Debug, Clone, Copy)]
-pub struct CudarcBackend;
-
 #[cfg(feature = "metal")]
 #[derive(Debug, Clone)]
 pub struct MetalBackend {
@@ -63,12 +53,6 @@ pub struct MetalBackend {
 
 impl Backend for CandleBackend {
     type Tensor = CandleTensor;
-    type Device = Device;
-    type Error = CoreError;
-}
-
-impl Backend for CudarcBackend {
-    type Tensor = CudarcTensor;
     type Device = Device;
     type Error = CoreError;
 }
@@ -105,12 +89,6 @@ impl TopKLastDimOp for CandleTensor {
                 device: self.device.clone(),
             },
         })
-    }
-}
-
-impl TopKLastDimOp for CudarcTensor {
-    fn topk(&self, _k: usize) -> Result<TopKOutput<Self>> {
-        todo!("Phase 4")
     }
 }
 

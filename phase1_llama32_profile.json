@@ -1,0 +1,304 @@
+{
+  "model_path": "testdata/Llama-3.2-1B-Instruct-Q4_K_M.gguf",
+  "device": "Apple Silicon Metal",
+  "prompt_tokens": 16,
+  "generated_tokens": 32,
+  "total_tokens": 48,
+  "tokenization_time_ms": 3.39825,
+  "ttft_ms": 656.7167499999999,
+  "prefill_throughput_tok_s": 24.363624043394662,
+  "decode_time_ms": 780.27679,
+  "decode_throughput_tok_s": 39.729491377027884,
+  "total_inference_time_ms": 1436.99354,
+  "end_to_end_time_ms": 1440.477875,
+  "overall_throughput_tok_s": 22.268715278984484,
+  "itl_stats": {
+    "count": 31,
+    "mean_ms": 25.170219032258064,
+    "median_ms": 25.162416,
+    "p90_ms": 25.385583999999998,
+    "p95_ms": 25.441083,
+    "p99_ms": 25.459333,
+    "min_ms": 24.907083,
+    "max_ms": 25.459333,
+    "std_dev_ms": 0.14925268449295548,
+    "tokens_per_sec": 39.729491377027884
+  },
+  "speculative": null,
+  "resource_diff": {
+    "wall_time_ms": 1440.474917,
+    "delta_rss_mb": -642.15625,
+    "peak_rss_mb": 3144.46875,
+    "current_rss_mb": 1728.171875,
+    "user_cpu_ms": 12.909,
+    "system_cpu_ms": 189.675,
+    "total_cpu_ms": 202.584,
+    "cpu_utilization_pct": 14.06369507786438
+  },
+  "memory": {
+    "host_initial_rss_mb": 2370.328125,
+    "host_peak_rss_mb": 3144.46875,
+    "host_delta_rss_mb": -642.15625,
+    "metal_pool_capacity_mb": 1024.0,
+    "metal_pool_peak_mb": 41.625,
+    "metal_pool_active_mb": 2.6640625
+  },
+  "token_timings": [
+    {
+      "step": 0,
+      "token_id": 32,
+      "token_str": "A",
+      "latency_ms": 656.7167499999999,
+      "is_prefill": true,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 1,
+      "token_id": 3488,
+      "token_str": " question",
+      "latency_ms": 24.907083,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 2,
+      "token_id": 430,
+      "token_str": " that",
+      "latency_ms": 24.983333,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 3,
+      "token_id": 596,
+      "token_str": "'s",
+      "latency_ms": 24.990458,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 4,
+      "token_id": 2225,
+      "token_str": " both",
+      "latency_ms": 25.113333,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 5,
+      "token_id": 13548,
+      "token_str": " exciting",
+      "latency_ms": 24.9575,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 6,
+      "token_id": 323,
+      "token_str": " and",
+      "latency_ms": 25.321416,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 7,
+      "token_id": 92080,
+      "token_str": " unsettling",
+      "latency_ms": 25.162416,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 8,
+      "token_id": 0,
+      "token_str": "!",
+      "latency_ms": 25.079166,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 9,
+      "token_id": 578,
+      "token_str": " The",
+      "latency_ms": 25.201916,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 10,
+      "token_id": 3938,
+      "token_str": " future",
+      "latency_ms": 25.030125,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 11,
+      "token_id": 315,
+      "token_str": " of",
+      "latency_ms": 25.170082999999998,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 12,
+      "token_id": 59294,
+      "token_str": " Artificial",
+      "latency_ms": 25.193917,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 13,
+      "token_id": 22107,
+      "token_str": " Intelligence",
+      "latency_ms": 24.921167,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 14,
+      "token_id": 320,
+      "token_str": " (",
+      "latency_ms": 25.076167,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 15,
+      "token_id": 15836,
+      "token_str": "AI",
+      "latency_ms": 25.178333000000002,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 16,
+      "token_id": 8,
+      "token_str": ")",
+      "latency_ms": 25.1595,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 17,
+      "token_id": 374,
+      "token_str": " is",
+      "latency_ms": 25.226917,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 18,
+      "token_id": 264,
+      "token_str": " a",
+      "latency_ms": 25.288,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 19,
+      "token_id": 8712,
+      "token_str": " topic",
+      "latency_ms": 25.063292,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 20,
+      "token_id": 315,
+      "token_str": " of",
+      "latency_ms": 25.3015,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 21,
+      "token_id": 1790,
+      "token_str": " much",
+      "latency_ms": 25.237125,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 22,
+      "token_id": 11249,
+      "token_str": " debate",
+      "latency_ms": 25.316042,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 23,
+      "token_id": 11,
+      "token_str": ",",
+      "latency_ms": 25.441083,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 24,
+      "token_id": 449,
+      "token_str": " with",
+      "latency_ms": 24.99925,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 25,
+      "token_id": 1690,
+      "token_str": " many",
+      "latency_ms": 25.096541,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 26,
+      "token_id": 11909,
+      "token_str": " experts",
+      "latency_ms": 25.391042,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 27,
+      "token_id": 52997,
+      "token_str": " predicting",
+      "latency_ms": 25.459333,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 28,
+      "token_id": 5199,
+      "token_str": " significant",
+      "latency_ms": 25.385583999999998,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 29,
+      "token_id": 83787,
+      "token_str": " advancements",
+      "latency_ms": 25.322459,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 30,
+      "token_id": 304,
+      "token_str": " in",
+      "latency_ms": 25.151709,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 31,
+      "token_id": 279,
+      "token_str": " the",
+      "latency_ms": 25.151,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    }
+  ]
+}

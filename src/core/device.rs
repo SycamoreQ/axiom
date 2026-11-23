@@ -116,6 +116,7 @@ mod tests {
         assert!(Device::Cuda(0).is_cuda());
         assert!(Device::Cuda(1).is_cuda());
         assert!(!Device::Cpu.is_cuda());
+        #[cfg(feature = "metal")]
         assert!(!Device::Metal(0).is_cuda());
     }
 
@@ -181,6 +182,7 @@ mod tests {
         assert!(Device::check_same("matmul", &Device::Cuda(0), &Device::Cuda(1)).is_err());
     }
 
+    #[cfg(feature = "metal")]
     #[test]
     fn test_check_same_cuda_metal_mismatch() {
         assert!(Device::check_same("matmul", &Device::Cuda(0), &Device::Metal(0)).is_err());

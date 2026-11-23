@@ -1,8 +1,6 @@
 use crate::core::backend::Backend;
 use crate::core::device::Device;
 use crate::core::tensor::TensorOps;
-#[cfg(feature = "cuda")]
-use crate::cuda::fork_manager::ForkManager;
 use crate::inference::sampler::Sampler;
 use crate::inference::session::{Session, SessionId, SessionStatus};
 use crate::model::model::LlamaModel;
@@ -51,7 +49,7 @@ impl<B: Backend> Generator<B> {
             return Err(GeneratorError::SessionFinished);
         }
 
-        let is_greedy = self.sampler.config().temperature < 1e-5;
+        let is_greedy = self.sampler.config().is_greedy();
 
         let next_token = if session_tokens.len() == 1 && is_greedy {
             let (penalized, banned) = self.sampler.get_penalized_and_banned(&session.all_tokens());
@@ -151,20 +149,6 @@ impl<B: Backend> Generator<B> {
 
         Ok(decoded)
     }
-
-    //Allocate paged blocks for a session before its first prefill step.
-    //No-op on CPU (no cuda feature). On CUDA, calls allocate_blocks.
-    // stub
-    #[cfg(feature = "cuda")]
-    pub fn ensure_blocks_allocated(
-        session: &mut Session<B>,
-        fork_manager: &mut ForkManager<B>,
-        num_tokens: usize,
-    ) -> Result<(), GeneratorError> {
-        Ok(())
-    }
-    // call fork_manager's allocator via session's block_table
-    // stub body: Ok(()) for now
 }
 
 #[cfg(test)]
@@ -338,9 +322,9 @@ mod tests {
         });
         let mut gen = Generator::new(model, tok, sampler, cpu());
         let result = gen.generate_from_str("Hello", 5, EncodeOptions::default());
+        // With zero-initialized weights this only verifies the pipeline runs
+        // end-to-end without error — text content is meaningless here.
         assert!(result.is_ok());
-        let text = result.unwrap();
-        assert!(!text.is_empty() || text.is_empty()); // any string is valid with zero weights
     }
 
     #[test]

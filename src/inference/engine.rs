@@ -1,7 +1,5 @@
 use crate::core::backend::Backend;
 use crate::core::device::Device;
-#[cfg(feature = "cuda")]
-use crate::cuda::{fork_manager::ForkManager, CudaContext};
 use crate::inference::batch::Batch;
 use crate::inference::draft::DraftModel;
 use crate::inference::generator::Generator;
@@ -10,8 +8,6 @@ use crate::inference::session::{Session, SessionId, SessionStatus};
 use crate::inference::speculative::SpeculativeDecoder;
 use crate::model::model::LlamaModel;
 use crate::tokenizer::tokenizer::{EncodeOptions, Tokenizer};
-#[cfg(feature = "cuda")]
-use std::sync::{Arc, Mutex};
 
 /*
  top-level public API for the inference layer.
@@ -21,8 +17,6 @@ pub struct Engine<B: Backend> {
     generator: Generator<B>,
     pub batch: Batch<B>,
     next_session_id: u64,
-    #[cfg(feature = "cuda")]
-    pub fork_manager: Option<Arc<Mutex<ForkManager<B>>>>,
     pub draft_model: Option<DraftModel<B>>,
     pub accepted_total: usize,
     pub drafted_total: usize,
@@ -56,8 +50,6 @@ impl<B: Backend> Engine<B> {
             generator,
             batch,
             next_session_id: 0,
-            #[cfg(feature = "cuda")]
-            fork_manager: None,
             draft_model: None,
             accepted_total: 0,
             drafted_total: 0,
@@ -85,12 +77,6 @@ impl<B: Backend> Engine<B> {
         }
     }
 
-    #[cfg(feature = "cuda")]
-    pub fn with_fork_manager(mut self, fork_manager: Arc<Mutex<ForkManager<B>>>) -> Self {
-        self.fork_manager = Some(fork_manager);
-        self
-    }
-
     pub fn submit(
         &mut self,
         prompt_tokens: Vec<u32>,
@@ -103,11 +89,6 @@ impl<B: Backend> Engine<B> {
         let mut session = Session::new(id, prompt_tokens, max_new_tokens, eos_token_id);
         session.status = SessionStatus::Running;
         session.session_id_u64 = id.0;
-
-        #[cfg(feature = "cuda")]
-        if let Some(fm) = &self.fork_manager {
-            fm.lock().unwrap().free_session(id.0);
-        }
 
         self.batch.add(session)?;
         Ok(id)
@@ -198,10 +179,6 @@ impl<B: Backend> Engine<B> {
         let mut results = Vec::new();
 
         for s in finished {
-            #[cfg(feature = "cuda")]
-            if let Some(fm) = &self.fork_manager {
-                fm.lock().unwrap().free_session(s.id.0);
-            }
             results.push((s.id, s.generated_tokens));
         }
         results
@@ -219,46 +196,6 @@ impl<B: Backend> Engine<B> {
         if let Some(ref mut draft) = self.draft_model {
             draft.reset();
         }
-    }
-
-    #[cfg(feature = "cuda")]
-    pub fn fork_session(
-        &mut self,
-        parent_id: SessionId,
-        max_new_tokens: usize,
-        eos_token_id: Option<u32>,
-        _ctx: &CudaContext,
-    ) -> Result<SessionId, EngineError> {
-        let parent_tokens = self
-            .batch
-            .sessions
-            .iter()
-            .find(|s| s.id == parent_id)
-            .ok_or(EngineError::SessionNotFound(parent_id))?
-            .all_tokens();
-
-        let child_id = SessionId(self.next_session_id);
-        self.next_session_id += 1;
-
-        let mut child_session = Session::new(
-            child_id,
-            parent_tokens.clone(),
-            max_new_tokens,
-            eos_token_id,
-        );
-        child_session.session_id_u64 = child_id.0;
-        child_session.status = SessionStatus::Running;
-
-        if let Some(fm) = &self.fork_manager {
-            fm.lock()
-                .unwrap()
-                .fork_session(parent_id.0, child_id.0, _ctx);
-        }
-
-        let base_len = child_session.prompt_tokens.len();
-        child_session.mark_forked(base_len);
-        self.batch.add(child_session)?;
-        Ok(child_id)
     }
 }
 
@@ -438,65 +375,5 @@ mod tests {
         let id = engine.submit(vec![1, 2, 3], 5, None).unwrap();
         let session = engine.batch.sessions.iter().find(|s| s.id == id).unwrap();
         assert!(!session.is_forked);
-        assert_eq!(session.base_len, 0);
-    }
-
-    #[cfg(feature = "cuda")]
-    #[test]
-    fn test_fork_session_creates_child() {
-        if !std::path::Path::new(TOKENIZER_PATH).exists() {
-            return;
-        }
-        // Attempt to load PTX and initialize CUDA context
-        let ptx = std::fs::read_to_string(env!("AXIOM_KERNELS_PTX")).ok();
-        let Some(ptx_str) = ptx else { return };
-        let ctx_res = crate::cuda::CudaContext::new(0, &ptx_str);
-        let Ok(ctx) = ctx_res else { return };
-
-        let alloc = crate::cuda::PagedBlockAllocator::new(&ctx, 32, 4, 2, 32).unwrap();
-        let alloc = Arc::new(Mutex::new(alloc));
-        let fm = Arc::new(Mutex::new(ForkManager::<CandleBackend>::new(
-            Arc::clone(&alloc),
-            100,
-            400,
-        )));
-
-        let mut engine = make_engine(1000).with_fork_manager(fm);
-        let parent_id = engine.submit(vec![1, 2, 3], 10, None).unwrap();
-        let child_id = engine.fork_session(parent_id, 10, None, &ctx).unwrap();
-
-        assert_ne!(parent_id, child_id);
-        let child = engine
-            .batch
-            .sessions
-            .iter()
-            .find(|s| s.id == child_id)
-            .unwrap();
-        assert!(child.is_forked);
-        assert_eq!(child.base_len, 3);
-    }
-
-    #[cfg(feature = "cuda")]
-    #[test]
-    fn test_fork_session_unknown_parent_returns_err() {
-        if !std::path::Path::new(TOKENIZER_PATH).exists() {
-            return;
-        }
-        let ptx = std::fs::read_to_string(env!("AXIOM_KERNELS_PTX")).ok();
-        let Some(ptx_str) = ptx else { return };
-        let ctx_res = crate::cuda::CudaContext::new(0, &ptx_str);
-        let Ok(ctx) = ctx_res else { return };
-
-        let alloc = crate::cuda::PagedBlockAllocator::new(&ctx, 32, 4, 2, 32).unwrap();
-        let alloc = Arc::new(Mutex::new(alloc));
-        let fm = Arc::new(Mutex::new(ForkManager::<CandleBackend>::new(
-            Arc::clone(&alloc),
-            100,
-            400,
-        )));
-
-        let mut engine = make_engine(1000).with_fork_manager(fm);
-        let result = engine.fork_session(SessionId(99), 10, None, &ctx);
-        assert!(result.is_err());
     }
 }

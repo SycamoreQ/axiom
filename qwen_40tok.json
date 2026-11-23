@@ -1,0 +1,368 @@
+{
+  "model_path": "testdata/Qwen2.5-0.5B-Instruct-Q4_K_M.gguf",
+  "device": "Apple Silicon Metal",
+  "prompt_tokens": 14,
+  "generated_tokens": 40,
+  "total_tokens": 54,
+  "tokenization_time_ms": 1.1735,
+  "ttft_ms": 117.77324999999999,
+  "prefill_throughput_tok_s": 118.87249439070418,
+  "decode_time_ms": 1681.7852090000001,
+  "decode_throughput_tok_s": 23.18964383281123,
+  "total_inference_time_ms": 1799.558459,
+  "end_to_end_time_ms": 1800.782375,
+  "overall_throughput_tok_s": 22.22767468317071,
+  "itl_stats": {
+    "count": 39,
+    "mean_ms": 43.12269766666667,
+    "median_ms": 43.124125,
+    "p90_ms": 43.318292,
+    "p95_ms": 43.385583,
+    "p99_ms": 43.422416999999996,
+    "min_ms": 42.758708,
+    "max_ms": 43.422416999999996,
+    "std_dev_ms": 0.15797857899489925,
+    "tokens_per_sec": 23.189643832811235
+  },
+  "speculative": null,
+  "resource_diff": {
+    "wall_time_ms": 1800.7805,
+    "delta_rss_mb": 10.03125,
+    "peak_rss_mb": 4169.09375,
+    "current_rss_mb": 3267.234375,
+    "user_cpu_ms": 17.574,
+    "system_cpu_ms": 62.388,
+    "total_cpu_ms": 79.962,
+    "cpu_utilization_pct": 4.440407923120002
+  },
+  "memory": {
+    "host_initial_rss_mb": 3257.203125,
+    "host_peak_rss_mb": 4169.09375,
+    "host_delta_rss_mb": 10.03125,
+    "metal_pool_capacity_mb": 1024.0,
+    "metal_pool_peak_mb": 28.5947265625,
+    "metal_pool_active_mb": 2.08935546875
+  },
+  "token_timings": [
+    {
+      "step": 0,
+      "token_id": 220,
+      "token_str": " ",
+      "latency_ms": 117.77324999999999,
+      "is_prefill": true,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 1,
+      "token_id": 11,
+      "token_str": ",",
+      "latency_ms": 42.987166,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 2,
+      "token_id": 220,
+      "token_str": " ",
+      "latency_ms": 42.899125000000005,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 3,
+      "token_id": 220,
+      "token_str": " ",
+      "latency_ms": 42.933667,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 4,
+      "token_id": 220,
+      "token_str": " ",
+      "latency_ms": 43.015,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 5,
+      "token_id": 11,
+      "token_str": ",",
+      "latency_ms": 42.758708,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 6,
+      "token_id": 320,
+      "token_str": " (",
+      "latency_ms": 42.971291,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 7,
+      "token_id": 220,
+      "token_str": " ",
+      "latency_ms": 43.061791,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 8,
+      "token_id": 220,
+      "token_str": " ",
+      "latency_ms": 42.891667,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 9,
+      "token_id": 320,
+      "token_str": " (",
+      "latency_ms": 42.950209,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 10,
+      "token_id": 220,
+      "token_str": " ",
+      "latency_ms": 43.157334,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 11,
+      "token_id": 11,
+      "token_str": ",",
+      "latency_ms": 43.255416999999994,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 12,
+      "token_id": 11,
+      "token_str": ",",
+      "latency_ms": 42.872833,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 13,
+      "token_id": 220,
+      "token_str": " ",
+      "latency_ms": 43.030291999999996,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 14,
+      "token_id": 11,
+      "token_str": ",",
+      "latency_ms": 43.124125,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 15,
+      "token_id": 13,
+      "token_str": ".",
+      "latency_ms": 43.065125,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 16,
+      "token_id": 220,
+      "token_str": " ",
+      "latency_ms": 43.003750000000004,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 17,
+      "token_id": 220,
+      "token_str": " ",
+      "latency_ms": 43.10424999999999,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 18,
+      "token_id": 323,
+      "token_str": " and",
+      "latency_ms": 43.188125,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 19,
+      "token_id": 220,
+      "token_str": " ",
+      "latency_ms": 42.961667,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 20,
+      "token_id": 220,
+      "token_str": " ",
+      "latency_ms": 43.11775,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 21,
+      "token_id": 12,
+      "token_str": "-",
+      "latency_ms": 43.209333,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 22,
+      "token_id": 220,
+      "token_str": " ",
+      "latency_ms": 43.16325,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 23,
+      "token_id": 220,
+      "token_str": " ",
+      "latency_ms": 43.054500000000004,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 24,
+      "token_id": 7,
+      "token_str": "(",
+      "latency_ms": 43.179875,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 25,
+      "token_id": 220,
+      "token_str": " ",
+      "latency_ms": 43.20225,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 26,
+      "token_id": 220,
+      "token_str": " ",
+      "latency_ms": 43.071333,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 27,
+      "token_id": 481,
+      "token_str": " -",
+      "latency_ms": 43.241875,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 28,
+      "token_id": 220,
+      "token_str": " ",
+      "latency_ms": 43.215833,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 29,
+      "token_id": 220,
+      "token_str": " ",
+      "latency_ms": 43.12975,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 30,
+      "token_id": 264,
+      "token_str": " a",
+      "latency_ms": 43.06375,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 31,
+      "token_id": 220,
+      "token_str": " ",
+      "latency_ms": 43.296583999999996,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 32,
+      "token_id": 220,
+      "token_str": " ",
+      "latency_ms": 43.318292,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 33,
+      "token_id": 13,
+      "token_str": ".",
+      "latency_ms": 43.127584,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 34,
+      "token_id": 220,
+      "token_str": " ",
+      "latency_ms": 43.307582999999994,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 35,
+      "token_id": 11,
+      "token_str": ",",
+      "latency_ms": 43.385583,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 36,
+      "token_id": 323,
+      "token_str": " and",
+      "latency_ms": 43.348458,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 37,
+      "token_id": 220,
+      "token_str": " ",
+      "latency_ms": 43.27725,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 38,
+      "token_id": 11,
+      "token_str": ",",
+      "latency_ms": 43.420417,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 39,
+      "token_id": 12,
+      "token_str": "-",
+      "latency_ms": 43.422416999999996,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    }
+  ]
+}

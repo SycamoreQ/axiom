@@ -12,7 +12,9 @@ pub struct LatencyStats {
     pub min_ms: f64,
     pub max_ms: f64,
     pub std_dev_ms: f64,
-    pub tokens_per_sec: f64,
+    /// 1000 / mean_ms — the reciprocal rate of the measured events. For
+    /// per-token stats this is tokens/sec; for per-step stats it is steps/sec.
+    pub events_per_sec: f64,
 }
 
 impl LatencyStats {
@@ -28,7 +30,7 @@ impl LatencyStats {
                 min_ms: 0.0,
                 max_ms: 0.0,
                 std_dev_ms: 0.0,
-                tokens_per_sec: 0.0,
+                events_per_sec: 0.0,
             };
         }
 
@@ -59,7 +61,7 @@ impl LatencyStats {
         let std_dev_ms = variance.sqrt();
 
         let total_time_sec = sum / 1000.0;
-        let tokens_per_sec = if total_time_sec > 0.0 {
+        let events_per_sec = if total_time_sec > 0.0 {
             count as f64 / total_time_sec
         } else {
             0.0
@@ -75,7 +77,7 @@ impl LatencyStats {
             min_ms,
             max_ms,
             std_dev_ms,
-            tokens_per_sec,
+            events_per_sec,
         }
     }
 }

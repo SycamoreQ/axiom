@@ -1,5 +1,68 @@
 # Axiom × Qwen3-30B-A3B — Performance Analysis & Fixes
 
+> **Status note (updated):** Bugs #1–#3 below have been fixed — active-expert
+> precomputation was already in place, and the LazyMoe Metal path now flushes
+> the runner before every CPU-side readback (routing, dispatch, combine), so
+> it no longer reads uncommitted GPU buffers. The P2/P3 items (GPU-side
+> dispatch/combine, fused dequant-matmul) and the scalability options remain
+> open roadmap.
+
+## NEXT LEVER: batched prefill/verify attention (dense LLaMA path)
+
+Speculative decoding is now correct (KV-cache rollback fixed, exact
+stochastic verification, seeded RNG) and verified byte-identical to dense
+greedy on real models. But it still **loses** to dense decoding where it
+should win, because the batched verification forward costs ~5x a decode
+step instead of ~1x. Measured on Llama-3.1-8B (Q4_K_M, M4, 32 tokens):
+
+| Config | Decode tok/s | Notes |
+|---|---|---|
+| 8B dense | 9.7 | baseline |
+| 8B target + 1B draft, gamma=4 | 6.4 | 61% acceptance, output identical to dense |
+| 1B dense | 55.5 | |
+| 1B target + 1B draft, gamma=4 | 26.9 | 90% acceptance (was 20.1 @ 50% before the fix) |
+
+With gamma=4 and 61% acceptance, ~2.4 tokens are emitted per verification
+round. If the 5-token verify forward cost the same as a 1-token decode
+(decode is memory-bound and roughly batch-invariant on GPU), that would be
+~2x dense. Instead each round costs ~1 draft pass + ~5
+decode-equivalents -- a net loss.
+
+Two causes, both in `LlamaModel::forward_metal_internal`
+(`src/model/model.rs`), both now promoted to the top of the roadmap:
+
+1. **Attention runs one `attention_decode` dispatch per query position**
+   (the `seq_len > 1` branch). Each dispatch scans the full KV prefix, so a
+   5-token verify does 5x the prefix scans plus 5x the kernel-launch
+   round-trips -- O(gamma x prefix) work instead of O(prefix) with a batched
+   causal prefill kernel. The whole-sequence QK^T / PV kernels
+   (`attention_qk` / `attention_pv`) already exist but are dead code on this
+   path. Fix: dispatch a single batched prefill attention (or a chunked
+   FlashDecoding over the gamma+1 queries sharing one prefix scan).
+
+2. **Full-vocab logits are computed for every position** -- the LM-head
+   matmul emits `[seq_len, vocab]` (~2.6 MB per position for a 128k vocab)
+   and the sampler narrows to the last row. During spec verification only
+   the draft positions need argmax/penalties and the final row needs
+   sampling, but every row still pays the full `[5, 128256]` matmul. Fix:
+   narrow the hidden states to the needed positions BEFORE the LM-head
+   matmul, not after.
+
+Also worth doing in the same pass (smaller, from the kernel audit):
+
+- `cache_write`-style 1-thread-per-element dispatches -> one threadgroup
+  per token (per-step launch overhead).
+- Precompute a sin/cos RoPE table instead of recomputing `pow/sin/cos` per
+  lane per position inside `rope_cache_write` (the precomputed table in
+  `rope.rs` is currently dead code on the Metal path).
+- `attention_pv` recomputes `exp(score)/sum` per output element -- cache
+  the weights in threadgroup memory.
+
+After these land, re-run the 8B+1B benchmark: the same 61% acceptance
+should translate into a ~1.8-2.2x win over dense instead of a 34% loss.
+
+---
+
 ## Executive Summary
 
 The slowness comes from **two major bugs** and **several architectural bottlenecks**. The bugs are fixable right now; the architectural items need incremental work.

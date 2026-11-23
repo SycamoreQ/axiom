@@ -23,7 +23,7 @@ fn main() {
     let gguf_path = positional
         .get(0)
         .cloned()
-        .unwrap_or_else(|| "testdata/tinyllama.gguf".to_string());
+        .unwrap_or_else(|| "testdata/Llama-3.2-1B-Instruct-Q4_K_M.gguf".to_string());
     let tokenizer_path = positional
         .get(1)
         .cloned()
@@ -166,12 +166,12 @@ fn main() {
 
         let vocab_size = model.config().vocab_size;
         let sampler_config = SamplerConfig {
-            temperature: 0.0,
+            temperature,
             top_p: Some(0.9),
             top_k: Some(50),
             seed: Some(42),
             max_new_tokens,
-            repetition_penalty: 1.3,
+            repetition_penalty: 1.0,
             vocab_size: Some(vocab_size),
             no_repeat_ngram_size: Some(3),
         };

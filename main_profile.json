@@ -1,0 +1,557 @@
+{
+  "model_path": "testdata/Llama-3.2-1B-Instruct-Q4_K_M.gguf",
+  "device": "Apple Silicon Metal",
+  "prompt_tokens": 18,
+  "generated_tokens": 32,
+  "total_tokens": 50,
+  "tokenization_time_ms": 0.110542,
+  "ttft_ms": 261.453917,
+  "prefill_throughput_tok_s": 68.84578439878567,
+  "decode_time_ms": 552.7750810000001,
+  "decode_throughput_tok_s": 56.080675604839705,
+  "total_inference_time_ms": 814.2289979999997,
+  "end_to_end_time_ms": 814.427833,
+  "overall_throughput_tok_s": 39.300982989554505,
+  "itl_stats": {
+    "count": 31,
+    "mean_ms": 17.83145422580645,
+    "median_ms": 17.803165999999997,
+    "p90_ms": 18.006792,
+    "p95_ms": 18.069374999999997,
+    "p99_ms": 18.176624999999998,
+    "min_ms": 17.593083999999998,
+    "max_ms": 18.176624999999998,
+    "std_dev_ms": 0.14229228096755286,
+    "tokens_per_sec": 56.080675604839726
+  },
+  "step_latency_stats": {
+    "count": 31,
+    "mean_ms": 17.83145422580645,
+    "median_ms": 17.803165999999997,
+    "p90_ms": 18.006792,
+    "p95_ms": 18.069374999999997,
+    "p99_ms": 18.176624999999998,
+    "min_ms": 17.593083999999998,
+    "max_ms": 18.176624999999998,
+    "std_dev_ms": 0.14229228096755286,
+    "tokens_per_sec": 56.080675604839726
+  },
+  "speculative": null,
+  "resource_diff": {
+    "wall_time_ms": 814.4135,
+    "delta_rss_mb": 0.03125,
+    "peak_rss_mb": 3057.234375,
+    "current_rss_mb": 74.765625,
+    "user_cpu_ms": 4.045,
+    "system_cpu_ms": 3.132,
+    "total_cpu_ms": 7.177,
+    "cpu_utilization_pct": 0.8812476708698959
+  },
+  "memory": {
+    "host_initial_rss_mb": 74.734375,
+    "host_peak_rss_mb": 3057.234375,
+    "host_delta_rss_mb": 0.03125,
+    "metal_pool_capacity_mb": 1024.0,
+    "metal_pool_peak_mb": 41.765625,
+    "metal_pool_active_mb": 2.8095703125
+  },
+  "token_timings": [
+    {
+      "step": 0,
+      "token_id": 45320,
+      "token_str": "Quant",
+      "latency_ms": 261.453917,
+      "is_prefill": true,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 1,
+      "token_id": 372,
+      "token_str": "um",
+      "latency_ms": 17.593083999999998,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 2,
+      "token_id": 25213,
+      "token_str": " computing",
+      "latency_ms": 17.640791,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 3,
+      "token_id": 374,
+      "token_str": " is",
+      "latency_ms": 17.617792,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 4,
+      "token_id": 264,
+      "token_str": " a",
+      "latency_ms": 17.732458,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 5,
+      "token_id": 30191,
+      "token_str": " revolutionary",
+      "latency_ms": 17.668833,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 6,
+      "token_id": 5557,
+      "token_str": " technology",
+      "latency_ms": 17.68675,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 7,
+      "token_id": 430,
+      "token_str": " that",
+      "latency_ms": 17.686625,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 8,
+      "token_id": 5829,
+      "token_str": " uses",
+      "latency_ms": 17.694083,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 9,
+      "token_id": 279,
+      "token_str": " the",
+      "latency_ms": 17.733958,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 10,
+      "token_id": 16565,
+      "token_str": " principles",
+      "latency_ms": 17.751292,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 11,
+      "token_id": 315,
+      "token_str": " of",
+      "latency_ms": 17.764125,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 12,
+      "token_id": 31228,
+      "token_str": " quantum",
+      "latency_ms": 17.803165999999997,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 13,
+      "token_id": 30126,
+      "token_str": " mechanics",
+      "latency_ms": 17.787,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 14,
+      "token_id": 311,
+      "token_str": " to",
+      "latency_ms": 17.769416,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 15,
+      "token_id": 2804,
+      "token_str": " perform",
+      "latency_ms": 17.765542,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 16,
+      "token_id": 29217,
+      "token_str": " calculations",
+      "latency_ms": 17.81725,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 17,
+      "token_id": 323,
+      "token_str": " and",
+      "latency_ms": 17.814791,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 18,
+      "token_id": 7677,
+      "token_str": " operations",
+      "latency_ms": 17.792917,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 19,
+      "token_id": 389,
+      "token_str": " on",
+      "latency_ms": 17.86525,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 20,
+      "token_id": 828,
+      "token_str": " data",
+      "latency_ms": 17.867,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 21,
+      "token_id": 11,
+      "token_str": ",",
+      "latency_ms": 17.891083,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 22,
+      "token_id": 28462,
+      "token_str": " enabling",
+      "latency_ms": 17.924542000000002,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 23,
+      "token_id": 10819,
+      "token_str": " faster",
+      "latency_ms": 17.963666,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 24,
+      "token_id": 323,
+      "token_str": " and",
+      "latency_ms": 18.006792,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 25,
+      "token_id": 810,
+      "token_str": " more",
+      "latency_ms": 17.893124999999998,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 26,
+      "token_id": 11297,
+      "token_str": " efficient",
+      "latency_ms": 17.961875,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 27,
+      "token_id": 8863,
+      "token_str": " processing",
+      "latency_ms": 18.00475,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 28,
+      "token_id": 1109,
+      "token_str": " than",
+      "latency_ms": 18.03975,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 29,
+      "token_id": 29924,
+      "token_str": " classical",
+      "latency_ms": 17.991375,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 30,
+      "token_id": 19002,
+      "token_str": " computers",
+      "latency_ms": 18.176624999999998,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 31,
+      "token_id": 13,
+      "token_str": ".",
+      "latency_ms": 18.069374999999997,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    }
+  ],
+  "step_timings": [
+    {
+      "step": 0,
+      "duration_ms": 261.453917,
+      "tokens_emitted": 1,
+      "is_prefill": true,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 1,
+      "duration_ms": 17.593083999999998,
+      "tokens_emitted": 1,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 2,
+      "duration_ms": 17.640791,
+      "tokens_emitted": 1,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 3,
+      "duration_ms": 17.617792,
+      "tokens_emitted": 1,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 4,
+      "duration_ms": 17.732458,
+      "tokens_emitted": 1,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 5,
+      "duration_ms": 17.668833,
+      "tokens_emitted": 1,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 6,
+      "duration_ms": 17.68675,
+      "tokens_emitted": 1,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 7,
+      "duration_ms": 17.686625,
+      "tokens_emitted": 1,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 8,
+      "duration_ms": 17.694083,
+      "tokens_emitted": 1,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 9,
+      "duration_ms": 17.733958,
+      "tokens_emitted": 1,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 10,
+      "duration_ms": 17.751292,
+      "tokens_emitted": 1,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 11,
+      "duration_ms": 17.764125,
+      "tokens_emitted": 1,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 12,
+      "duration_ms": 17.803165999999997,
+      "tokens_emitted": 1,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 13,
+      "duration_ms": 17.787,
+      "tokens_emitted": 1,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 14,
+      "duration_ms": 17.769416,
+      "tokens_emitted": 1,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 15,
+      "duration_ms": 17.765542,
+      "tokens_emitted": 1,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 16,
+      "duration_ms": 17.81725,
+      "tokens_emitted": 1,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 17,
+      "duration_ms": 17.814791,
+      "tokens_emitted": 1,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 18,
+      "duration_ms": 17.792917,
+      "tokens_emitted": 1,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 19,
+      "duration_ms": 17.86525,
+      "tokens_emitted": 1,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 20,
+      "duration_ms": 17.867,
+      "tokens_emitted": 1,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 21,
+      "duration_ms": 17.891083,
+      "tokens_emitted": 1,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 22,
+      "duration_ms": 17.924542000000002,
+      "tokens_emitted": 1,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 23,
+      "duration_ms": 17.963666,
+      "tokens_emitted": 1,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 24,
+      "duration_ms": 18.006792,
+      "tokens_emitted": 1,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 25,
+      "duration_ms": 17.893124999999998,
+      "tokens_emitted": 1,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 26,
+      "duration_ms": 17.961875,
+      "tokens_emitted": 1,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 27,
+      "duration_ms": 18.00475,
+      "tokens_emitted": 1,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 28,
+      "duration_ms": 18.03975,
+      "tokens_emitted": 1,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 29,
+      "duration_ms": 17.991375,
+      "tokens_emitted": 1,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 30,
+      "duration_ms": 18.176624999999998,
+      "tokens_emitted": 1,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 31,
+      "duration_ms": 18.069374999999997,
+      "tokens_emitted": 1,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    }
+  ],
+  "multi_run": {
+    "num_runs": 3,
+    "ttft_ms_min": 261.453917,
+    "ttft_ms_median": 261.463666,
+    "ttft_ms_max": 263.716208,
+    "ttft_ms_std_dev": 1.0641637861326738,
+    "decode_tok_s_min": 55.916074748118106,
+    "decode_tok_s_median": 56.080675604839705,
+    "decode_tok_s_max": 56.127886382441595,
+    "decode_tok_s_std_dev": 0.09079064317308788,
+    "total_ms_min": 813.773792,
+    "total_ms_median": 814.2289979999997,
+    "total_ms_max": 818.1185,
+    "total_ms_std_dev": 1.9496987207630905
+  }
+}

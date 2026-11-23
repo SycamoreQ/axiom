@@ -3,10 +3,8 @@
 A large language model inference engine built in Rust, targeting Apple Silicon via
 Metal. Axiom loads GGUF-quantized LLaMA-family models and runs inference through a
 hand-written Metal Shading Language kernel path, with a generic (backend-agnostic)
-CPU fallback used for anything not yet on the fast path. This document covers the
-project through the dense LLaMA (Llama 3.2 1B) milestone — Metal-accelerated prefill
-and decode at 9.0 tok/s. Mixture-of-Experts support is under active development on
-top of this foundation and isn't covered here.
+CPU fallback used for anything not yet on the fast path. Mixture-of-Experts support
+is under active development on top of this foundation and isn't covered here.
 
 ---
 
@@ -16,7 +14,7 @@ top of this foundation and isn't covered here.
 axiom/
   src/
     core/
-      tensor.rs        — TensorOps trait; CandleTensor, MetalTensor, CudarcTensor (stub) impls
+      tensor.rs        — TensorOps trait; CandleTensor (CPU) and MetalTensor impls
       backend.rs        — Backend trait; TopKLastDimOp trait + per-backend impls
     metal/
       allocator.rs       — MetalAllocator: bump allocator + free list, arena-style pool
@@ -26,11 +24,11 @@ axiom/
       state.rs, context.rs, device.rs — global Metal state, device/context setup
     model/
       model.rs           — LlamaModel<B>: forward() dispatcher, forward_metal() fast path
-      block.rs            — Block<B>, FeedForwardLayer (Dense today; Moe/LazyMoe in progress)
+      block.rs            — Block<B>, FeedForwardLayer (Dense; Moe/LazyMoe in progress)
       attention.rs          — GQA attention, RoPE application
       rope.rs, norm.rs, linear.rs — supporting layers
       config.rs            — ModelConfig
-      moe.rs                — MoE scaffolding (Router, Expert, dispatch/combine) — WIP, not on this milestone's path
+      moe.rs                — MoE (Router, Expert, dispatch/combine) — WIP, not on the fast path
     weights/
       loader.rs            — GGUF -> ModelConfig + LlamaModel, tensor name -> field mapping
       gguf.rs               — memory-mapped GGUF parser (metadata + tensor info)
@@ -40,12 +38,16 @@ axiom/
       session.rs            — prompt/generated tokens, KV cache, offset, EOS tracking
       sampler.rs             — greedy, temperature, top-k, top-p, repetition penalty, no-repeat-ngram
       generator.rs            — wires model forward + sampler + session into one step
+      draft.rs, speculative.rs — speculative decoding (draft proposals + verification)
       engine.rs               — submit/step over a batch of sessions
     tokenizer/
-      tokenizer.rs          — BPE encode/decode over a loaded vocab
-      loader.rs              — loads HuggingFace-format tokenizer.json (GGUF-embedded tokenizer loading is a stub)
+      tokenizer.rs          — BPE encode/decode over a loaded vocab (GPT-2 and
+                              SentencePiece conventions)
+      loader.rs              — loads HuggingFace-format tokenizer.json or GGUF-embedded vocab
     bin/
       smoke.rs              — CLI: load a GGUF + tokenizer, run a prompt, print tok/s
+      profile_inference.rs  — repeatable benchmark harness (warmup, multi-run, JSON export)
+      compare_profiles.rs   — diff two profile JSONs
 ```
 
 ---
@@ -62,11 +64,11 @@ axiom/
 - **Pooled tensor allocation** — an arena allocator for the scratch tensors created
   and discarded within one `forward_metal` call (see *Tensor Allocation* below).
 - **Sampling** — greedy, temperature, top-k, top-p, repetition penalty, no-repeat-ngram.
-- **BPE tokenizer** — loads a standard HuggingFace `tokenizer.json`; exercised in
-  practice against both LLaMA 3's and Qwen3's tokenizer formats.
+- **Tokenizer** — loads a HuggingFace `tokenizer.json` (GPT-2 byte-level BPE) or a
+  GGUF-embedded vocab (SentencePiece convention); exercised in practice against
+  LLaMA 3's and Qwen3's formats.
 - **Backend abstraction** — `TensorOps` is implemented for `CandleTensor` (CPU,
-  via the `candle` crate) and `MetalTensor` (Apple Silicon). A `CudarcTensor`
-  (CUDA) implementation exists as an unimplemented placeholder for future work.
+  via the `candle` crate) and `MetalTensor` (Apple Silicon).
 
 ## Metal Kernels
 
@@ -147,24 +149,21 @@ tokens/sec.
 
 ## Performance
 
-Starting point, per-tensor dedicated Metal buffers, decode-only fast path:
-**6.1–6.2 tok/s**. Two changes got this to where it is now:
+Benchmarks live in committed `*_profile.json` files, produced by
+`profile_inference.rs` (warmup + repeated trials, per-token timings, JSON
+export). Llama 3.2 1B Instruct Q4_K_M, 24-token prompt, 32 greedy tokens:
 
-1. **Pooled allocation** (above) — cut per-tensor `MTLBuffer` creation
-   overhead. Encode time (CPU-side command buffer construction) dropped to
-   ~130µs per decode step, effectively negligible.
-2. **Prefill on the Metal fast path** — `forward_metal` originally only
-   handled single-token decode (`seq_len == 1`); prefill ran through a slow
-   generic CPU-loop path (a ~4.5 billion-multiply-add naive LM-head matmul,
-   for this model's ~17-token prompt). Extending `forward_metal` to handle
-   `seq_len > 1` required fixing an attention-output-assembly bug (was only
-   ever correct for exactly one query position) and a latent buffer-offset
-   bug in the attention kernel wrappers (narrowed/non-zero-offset tensors were
-   silently reading from the wrong location — harmless while nothing was ever
-   narrowed, real the moment prefill's multi-position batch needed it).
+- **Axiom (Metal): ~56 tok/s decode, ~261 ms TTFT** (`main_profile.json`)
+- **MLX reference (4-bit): ~125 tok/s decode, ~38 ms TTFT**
+  (`mlx_llama32_1b_profile.json`, produced by `bench_mlx.py`)
 
-Result: **9.0 tok/s**, decode and prefill both running through Metal kernels,
-on Llama 3.2 1B Instruct (Q4_K_M) on Apple Silicon.
+The gap is dominated by per-position prefill attention dispatches and
+full-vocab logits at prefill (see `analysis.md`). Regenerate with:
+
+```bash
+cargo run --release --features metal --bin profile_inference -- \
+    testdata/Llama-3.2-1B-Instruct-Q4_K_M.gguf --warmup 1 --runs 3 --json main_profile.json
+```
 
 
 
@@ -182,11 +181,14 @@ cargo run --release --features metal --bin smoke -- \
 
 ## Status
 
-- Dense LLaMA (this document): Metal fast path for both prefill and decode, 9.0 tok/s.
-- Mixture-of-Experts: scaffolding exists (`model/moe.rs` — router, dispatch/combine,
-  lazy per-expert weight materialization for models too large to eagerly
-  dequantize in full), currently being extended and debugged against a real
-  MoE model on the generic (non-Metal) path. Not yet on the Metal fast path.
-- CUDA backend (`CudarcTensor`): unimplemented placeholder, no current work planned.
-- GGUF-embedded tokenizer loading (`tokenizer::loader::load_from_gguf`): unimplemented;
-  a separate `tokenizer.json` is required alongside the GGUF file.
+- Dense LLaMA: Metal fast path for both prefill and decode; speculative
+  decoding (`draft.rs`/`speculative.rs`) with greedy parity and exact
+  stochastic verification, wired into `Engine::with_draft_model`.
+- Mixture-of-Experts: scaffolding exists (`model/moe.rs` — router, dispatch/
+  combine, lazy per-expert weight materialization). Currently being debugged
+  against a real MoE model. Not yet on the Metal fast path.
+- GGUF-embedded tokenizer loading (`tokenizer::loader::load_from_gguf`): the
+  GGUF path loads vocab + scores; a separate `tokenizer.json` is still
+  recommended for BPE models with merges.
+- The CUDA backend, LoRA adapters, paged/radix KV-cache experiments and the
+  HTTP server were removed as unreachable scaffolding (see git history).
