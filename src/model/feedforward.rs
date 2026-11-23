@@ -103,7 +103,9 @@ impl<B: Backend> FeedForward<B> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::core::backend::{CandleBackend, CandleTensor, MetalBackend, MetalTensor};
+    use crate::core::backend::{CandleBackend, CandleTensor};
+    #[cfg(feature = "metal")]
+    use crate::core::backend::{MetalBackend, MetalTensor};
     use crate::core::device::Device;
     use crate::core::dtype::DType;
     use crate::core::shape::Shape;
@@ -206,6 +208,7 @@ mod metal_tests {
     use crate::core::shape::Shape;
     use std::sync::Arc;
 
+    #[cfg(feature = "metal")]
     // Helper to safely initialize and retrieve the global Metal state for tests.
     fn ensure_metal_device() -> Device {
         if crate::metal::state::global_metal_state().is_none() {
@@ -223,6 +226,7 @@ mod metal_tests {
     }
 
     #[test]
+    #[cfg(feature = "metal")]
     fn test_metal_zeros_and_ones() {
         let device = ensure_metal_device();
         let shape = Shape::new(&[2, 3]);
@@ -237,6 +241,7 @@ mod metal_tests {
     }
 
     #[test]
+    #[cfg(feature = "metal")]
     fn test_metal_arithmetic() {
         let a = make_metal_tensor(&[1.0, 2.0, 3.0, 4.0], &[2, 2]);
         let b = make_metal_tensor(&[2.0, 2.0, 2.0, 2.0], &[2, 2]);
@@ -254,6 +259,7 @@ mod metal_tests {
     }
 
     #[test]
+    #[cfg(feature = "metal")]
     fn test_metal_transpose_and_contiguous() {
         let a = make_metal_tensor(&[1.0, 2.0, 3.0, 4.0, 5.0, 6.0], &[2, 3]);
 
@@ -266,6 +272,7 @@ mod metal_tests {
     }
 
     #[test]
+    #[cfg(feature = "metal")]
     fn test_metal_matmul() {
         let a = make_metal_tensor(&[1.0, 2.0, 3.0, 4.0, 5.0, 6.0], &[2, 3]);
         let b = make_metal_tensor(&[7.0, 8.0, 9.0, 1.0, 2.0, 3.0], &[3, 2]);
@@ -278,6 +285,7 @@ mod metal_tests {
     }
 
     #[test]
+    #[cfg(feature = "metal")]
     fn test_metal_broadcast_add() {
         let a = make_metal_tensor(&[1.0, 2.0, 3.0, 4.0], &[2, 2]); // Matrix
         let b = make_metal_tensor(&[10.0, 20.0], &[2]); // Bias
@@ -288,6 +296,7 @@ mod metal_tests {
     }
 
     #[test]
+    #[cfg(feature = "metal")]
     fn test_metal_reductions() {
         let a = make_metal_tensor(&[1.0, 2.0, 3.0, 4.0, 5.0, 6.0], &[2, 3]);
 
@@ -303,6 +312,7 @@ mod metal_tests {
     }
 
     #[test]
+    #[cfg(feature = "metal")]
     fn test_metal_narrow_and_cat() {
         let a = make_metal_tensor(&[1.0, 2.0, 3.0, 4.0], &[2, 2]);
 
@@ -322,6 +332,7 @@ mod metal_tests {
     }
 
     #[test]
+    #[cfg(feature = "metal")]
     fn test_metal_activations() {
         let a = make_metal_tensor(&[0.0, 1.0, -1.0], &[3]);
 

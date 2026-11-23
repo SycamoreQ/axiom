@@ -418,10 +418,60 @@ impl<B: Backend> LlamaModel<B> {
             let k = k_2d.reshape(&Shape::new(&[1, seq_len, n_kv_heads, head_dim]))?;
             let v = v_2d.reshape(&Shape::new(&[1, seq_len, n_kv_heads, head_dim]))?;
 
+            // Qwen3-style per-head QK-norm: RMSNorm over head_dim, applied
+            // after projection and before RoPE — mirroring the generic path
+            // (Attention::forward). Skipped when the model has no q/k norms
+            // (e.g. LLaMA), so zero cost for models that don't use them.
+            let q_rope = match block.attn.q_norm() {
+                Some(norm) => {
+                    let q_normed = B::Tensor::uninit_pooled(
+                        &q.shape(),
+                        q.dtype(),
+                        q.device(),
+                    )?;
+                    runner.rms_norm(
+                        q.as_metal()
+                            .ok_or_else(|| CoreError::Internal("q not Metal".into()))?,
+                        norm.weight().as_metal().ok_or_else(|| {
+                            CoreError::Internal("q_norm weight not Metal".into())
+                        })?,
+                        q_normed
+                            .as_metal()
+                            .ok_or_else(|| CoreError::Internal("q_normed not Metal".into()))?,
+                        eps,
+                    )?;
+                    q_normed
+                }
+                None => q,
+            };
+            let k_rope_input = match block.attn.k_norm() {
+                Some(norm) => {
+                    let k_normed = B::Tensor::uninit_pooled(
+                        &k.shape(),
+                        k.dtype(),
+                        k.device(),
+                    )?;
+                    runner.rms_norm(
+                        k.as_metal()
+                            .ok_or_else(|| CoreError::Internal("k not Metal".into()))?,
+                        norm.weight().as_metal().ok_or_else(|| {
+                            CoreError::Internal("k_norm weight not Metal".into())
+                        })?,
+                        k_normed
+                            .as_metal()
+                            .ok_or_else(|| CoreError::Internal("k_normed not Metal".into()))?,
+                        eps,
+                    )?;
+                    k_normed
+                }
+                None => k,
+            };
+
             // RoPE on Q (K RoPE is fused directly into rope_cache_write below)
             if block.attn.is_neox {
                 runner.rope_neox(
-                    q.as_metal()
+                    q_rope
+                        .as_metal()
                         .ok_or_else(|| CoreError::Internal("q not Metal".into()))?,
                     seq_len as u32,
                     n_heads as u32,
@@ -431,7 +481,8 @@ impl<B: Backend> LlamaModel<B> {
                 )?;
                 if kv_cache.is_none() {
                     runner.rope_neox(
-                        k.as_metal()
+                        k_rope_input
+                            .as_metal()
                             .ok_or_else(|| CoreError::Internal("k not Metal".into()))?,
                         seq_len as u32,
                         n_kv_heads as u32,
@@ -442,7 +493,8 @@ impl<B: Backend> LlamaModel<B> {
                 }
             } else {
                 runner.rope(
-                    q.as_metal()
+                    q_rope
+                        .as_metal()
                         .ok_or_else(|| CoreError::Internal("q not Metal".into()))?,
                     seq_len as u32,
                     n_heads as u32,
@@ -452,7 +504,8 @@ impl<B: Backend> LlamaModel<B> {
                 )?;
                 if kv_cache.is_none() {
                     runner.rope(
-                        k.as_metal()
+                        k_rope_input
+                            .as_metal()
                             .ok_or_else(|| CoreError::Internal("k not Metal".into()))?,
                         seq_len as u32,
                         n_kv_heads as u32,
@@ -463,8 +516,8 @@ impl<B: Backend> LlamaModel<B> {
                 }
             }
 
-            let q_rope = q;
-            let k_rope = k;
+            let q_rope = q_rope;
+            let k_rope = k_rope_input;
 
             // flush() used to be required here so cat()'s CPU-side cache growth
             // could read raw bytes off the K/V buffers. Now that the cache is
@@ -1171,7 +1224,7 @@ mod tests {
 #[cfg(test)]
 mod metal_tests {
     use super::*;
-    use crate::core::backend::MetalBackend;
+    use crate::core::backend::{CandleBackend, MetalBackend};
     use crate::core::device::Device;
     use crate::core::tensor::TensorOps;
 
@@ -1217,5 +1270,104 @@ mod metal_tests {
         let values = logits.to_vec_f32().unwrap();
         assert!(!values.iter().any(|x| x.is_nan()));
         assert!(!values.iter().any(|x| x.is_infinite()));
+    }
+
+    // Both backends run the SAME random weights through the SAME config; the
+    // Metal fast path (fused kernels, F16 KV cache, FlashDecoding) must agree
+    // with the Candle CPU reference. This is the wiring-level regression test:
+    // kernel-internal math is covered by CPU-reference tests in metal/kernels.rs,
+    // but only this catches e.g. a norm applied on one path and skipped on the
+    // other, or a fusion writing the wrong residual.
+    #[test]
+    fn test_metal_cpu_logit_parity_random_weights() {
+        let metal_device = ensure_metal_device();
+        let config = make_config();
+
+        let mut cpu_model = LlamaModel::<CandleBackend>::new(&config, &Device::Cpu).unwrap();
+        crate::tests::randomize_weights(&mut cpu_model, 2024, &Device::Cpu, config.vocab_size);
+        let mut metal_model = LlamaModel::<MetalBackend>::new(&config, &metal_device).unwrap();
+        crate::tests::randomize_weights(
+            &mut metal_model,
+            2024,
+            &metal_device,
+            config.vocab_size,
+        );
+        metal_model.prepare_metal().unwrap();
+
+        let prompt = vec![3u32, 17, 8, 42, 255];
+
+        // Prefill: full [1, seq, vocab] logits must match closely.
+        let mut cpu_cache = Vec::new();
+        let mut metal_cache = Vec::new();
+        let cpu_logits = cpu_model
+            .forward(&prompt, Some(&mut cpu_cache), 0, 128)
+            .unwrap();
+        let metal_logits = metal_model
+            .forward(&prompt, Some(&mut metal_cache), 0, 128)
+            .unwrap();
+
+        let cpu_vec = cpu_logits.to_vec_f32().unwrap();
+        let metal_vec = metal_logits.to_vec_f32().unwrap();
+        assert_eq!(cpu_vec.len(), metal_vec.len());
+
+        let max_diff = cpu_vec
+            .iter()
+            .zip(metal_vec.iter())
+            .map(|(a, b)| (a - b).abs())
+            .fold(0.0f32, f32::max);
+        assert!(
+            max_diff < 0.1,
+            "prefill logits diverge between CPU and Metal: max diff {}",
+            max_diff
+        );
+
+        // Greedy argmax agreement on the last position.
+        let cpu_argmax = cpu_vec[(prompt.len() - 1) * config.vocab_size
+            ..prompt.len() * config.vocab_size]
+            .iter()
+            .enumerate()
+            .max_by(|(_, a), (_, b)| a.total_cmp(b))
+            .map(|(i, _)| i)
+            .unwrap();
+        let metal_argmax = metal_vec[(prompt.len() - 1) * config.vocab_size
+            ..prompt.len() * config.vocab_size]
+            .iter()
+            .enumerate()
+            .max_by(|(_, a), (_, b)| a.total_cmp(b))
+            .map(|(i, _)| i)
+            .unwrap();
+        assert_eq!(cpu_argmax, metal_argmax, "greedy pick differs between backends");
+
+        // Decode: 3 single-token steps after prefill must stay in agreement.
+        let mut cpu_next = cpu_argmax as u32;
+        let mut metal_next = metal_argmax as u32;
+        for step in 0..3 {
+            let pos = prompt.len() + step;
+            let cpu_l = cpu_model
+                .forward(&[cpu_next], Some(&mut cpu_cache), pos, 128)
+                .unwrap();
+            let metal_l = metal_model
+                .forward(&[metal_next], Some(&mut metal_cache), pos, 128)
+                .unwrap();
+            let cpu_v = cpu_l.to_vec_f32().unwrap();
+            let metal_v = metal_l.to_vec_f32().unwrap();
+            cpu_next = cpu_v
+                .iter()
+                .enumerate()
+                .max_by(|(_, a), (_, b)| a.total_cmp(b))
+                .map(|(i, _)| i as u32)
+                .unwrap();
+            metal_next = metal_v
+                .iter()
+                .enumerate()
+                .max_by(|(_, a), (_, b)| a.total_cmp(b))
+                .map(|(i, _)| i as u32)
+                .unwrap();
+            assert_eq!(
+                cpu_next, metal_next,
+                "decode step {} diverged between backends",
+                step
+            );
+        }
     }
 }

@@ -254,6 +254,12 @@ impl<B: Backend> Attention<B> {
     pub fn set_k_norm(&mut self, n: RmsNorm<B>) {
         self.k_norm = Some(n);
     }
+    pub fn q_norm(&self) -> Option<&RmsNorm<B>> {
+        self.q_norm.as_ref()
+    }
+    pub fn k_norm(&self) -> Option<&RmsNorm<B>> {
+        self.k_norm.as_ref()
+    }
     pub fn set_v_proj(&mut self, l: Linear<B>) {
         self.v_proj = l;
     }

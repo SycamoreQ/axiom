@@ -708,6 +708,20 @@ impl<'a> MetalRunner<'a> {
         norm_out: &MetalTensor,
         eps: f32,
     ) -> Result<()> {
+        // The fused kernel is F32-only. Silent dtype mismatches here would
+        // bind F16 bytes to a `device float*` kernel and corrupt x in place —
+        // fail loudly instead.
+        for (name, t) in [("x", x), ("residual", residual), ("weight", weight), ("norm_out", norm_out)] {
+            if t.metal_dtype() != DType::F32 {
+                return Err(MetalError::Internal(format!(
+                    "add_rms_norm: {} is {:?} but the fused kernel is F32-only",
+                    name,
+                    t.metal_dtype()
+                ))
+                .into());
+            }
+        }
+
         let shape = x.metal_shape();
         let hidden = *shape.dims().last().unwrap();
         let num_rows = shape.numel() / hidden;
@@ -747,6 +761,17 @@ impl<'a> MetalRunner<'a> {
         theta: f32,
         is_neox: bool,
     ) -> Result<()> {
+        // The fused kernel reads the K source as F32 and stores F16 into the
+        // cache. An F16 K source bound to a float* kernel reads garbage —
+        // error loudly instead.
+        if k_src.metal_dtype() != DType::F32 {
+            return Err(MetalError::Internal(format!(
+                "rope_cache_write: k_src is {:?} but the fused kernel expects F32 source",
+                k_src.metal_dtype()
+            ))
+            .into());
+        }
+
         let mut block_src = (*k_src.block()).clone();
         block_src.offset_bytes += k_src.metal_offset();
         let mut block_cache = (*k_cache.block()).clone();
@@ -880,6 +905,14 @@ impl<'a> MetalRunner<'a> {
         penalty: f32,
         banned_tokens: &[u32],
     ) -> Result<()> {
+        if logits.metal_dtype() != DType::F32 {
+            return Err(MetalError::Internal(format!(
+                "sample_argmax: logits are {:?} but the GPU sampling kernels are F32-only",
+                logits.metal_dtype()
+            ))
+            .into());
+        }
+
         let shape = logits.metal_shape();
         let vocab_size = *shape
             .dims()

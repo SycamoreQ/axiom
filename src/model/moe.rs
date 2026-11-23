@@ -1153,6 +1153,18 @@ impl<B: Backend> LazyMoeLayer<B> {
         let seq_len = x.shape().dim(1)?;
         let hidden_dim = x.shape().dim(2)?;
         let t = batch * seq_len;
+
+        // Any runner-encoded work (e.g. the ffn-norm that produced `x`) is
+        // still uncommitted at this point, while everything below either
+        // reads shared GPU memory from the CPU (to_vec_u32, index_select,
+        // combine) or commits its own command buffer — both would observe
+        // stale bytes. Sync once up front so the CPU-side routing work sees
+        // finished GPU data.
+        #[cfg(feature = "metal")]
+        if let Some(r) = runner.as_deref_mut() {
+            r.flush()?;
+        }
+
         let routing_output = self.router.forward(x)?;
 
         let loss_output = compute_aux_loss::<B>(
@@ -1240,7 +1252,11 @@ impl<B: Backend> LazyMoeLayer<B> {
 
             #[cfg(feature = "metal")]
             let expert_out = if let Some(r) = runner.as_deref_mut() {
-                Self::expert_forward_via_runner(&expert, &gathered, r)?
+                let out = Self::expert_forward_via_runner(&expert, &gathered, r)?;
+                // expert_out was written by runner-encoded matmuls that are
+                // not committed yet; combine() reads it from the CPU.
+                r.flush()?;
+                out
             } else {
                 expert.forward(&gathered)?
             };
