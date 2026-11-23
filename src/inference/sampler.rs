@@ -43,6 +43,15 @@ impl Default for SamplerConfig {
     }
 }
 
+impl SamplerConfig {
+    /// True when the sampler behaves as pure greedy decoding. Kept in one
+    /// place so speculative verification and the sampler can never disagree
+    /// about which regime a given temperature falls into.
+    pub fn is_greedy(&self) -> bool {
+        self.temperature < 1e-5
+    }
+}
+
 impl Sampler {
     pub fn new(config: SamplerConfig) -> Self {
         let rng = match config.seed {
@@ -54,6 +63,77 @@ impl Sampler {
 
     pub fn config(&self) -> &SamplerConfig {
         &self.config
+    }
+
+    /// The exact probability distribution `sample()` would draw from for
+    /// these logits and history, without consuming RNG state: vocab
+    /// truncation, repetition penalty, n-gram ban, greedy point mass,
+    /// temperature, top-k, softmax, top-p.
+    ///
+    /// Used by speculative decoding so the verification distribution `p`
+    /// is by construction identical to what a dense step would sample from.
+    pub fn distribution(&self, logits: &[f32], previous_tokens: &[u32]) -> Vec<f32> {
+        let mut logits_vec = logits.to_vec();
+
+        if let Some(vocab_size) = self.config.vocab_size {
+            if logits_vec.len() > vocab_size {
+                for v in &mut logits_vec[vocab_size..] {
+                    *v = f32::NEG_INFINITY;
+                }
+            }
+        }
+
+        if self.config.repetition_penalty != 1.0 {
+            Self::apply_repetition_penalty(
+                &mut logits_vec,
+                previous_tokens,
+                self.config.repetition_penalty,
+            );
+        }
+
+        if let Some(n) = self.config.no_repeat_ngram_size {
+            if n >= 2 {
+                Self::apply_no_repeat_ngram(&mut logits_vec, previous_tokens, n);
+            }
+        }
+
+        // Greedy: a point mass on the argmax of the penalized logits, with
+        // the same tie-breaking as the greedy shortcut in sample().
+        if self.config.is_greedy() {
+            let tok = Self::greedy(&logits_vec);
+            let mut probs = vec![0.0; logits_vec.len()];
+            probs[tok as usize] = 1.0;
+            return probs;
+        }
+
+        if self.config.temperature != 1.0 {
+            Self::apply_temperature(&mut logits_vec, self.config.temperature);
+        }
+
+        if let Some(k) = self.config.top_k {
+            Self::apply_top_k(&mut logits_vec, k);
+        }
+
+        let mut probs = Self::softmax(&logits_vec);
+
+        if let Some(p) = self.config.top_p {
+            Self::apply_top_p(&mut probs, p);
+        }
+
+        probs
+    }
+
+    /// Draw a uniform sample in [0, 1) from the sampler's seeded RNG. Used by
+    /// speculative verification so the acceptance test is reproducible under
+    /// a configured seed instead of using `thread_rng()`.
+    pub fn uniform(&mut self) -> f32 {
+        self.rng.gen::<f32>()
+    }
+
+    /// Sample an index from an already-normalized probability vector using
+    /// the sampler's seeded RNG (no transforms applied).
+    pub fn sample_distribution(&mut self, probs: &[f32]) -> u32 {
+        Self::sample_from_probs(probs, &mut self.rng)
     }
 
     pub fn get_penalized_and_banned(&self, previous_tokens: &[u32]) -> (Vec<u32>, Vec<u32>) {
@@ -90,61 +170,7 @@ impl Sampler {
     }
 
     pub fn sample(&mut self, logits: &[f32], previous_tokens: &[u32]) -> u32 {
-        let mut logits_vec = logits.to_vec();
-
-        if let Some(vocab_size) = self.config.vocab_size {
-            if logits_vec.len() > vocab_size {
-                for v in &mut logits_vec[vocab_size..] {
-                    *v = f32::NEG_INFINITY;
-                }
-            }
-        }
-
-        //Repetition Penalty (Do this first on raw logits)
-        if self.config.repetition_penalty != 1.0 {
-            Self::apply_repetition_penalty(
-                &mut logits_vec,
-                previous_tokens,
-                self.config.repetition_penalty,
-            );
-        }
-
-        //No-repeat n-gram hard ban — placed before the greedy shortcut so it
-        //protects both the greedy and stochastic paths. This is an absolute
-        //-inf ban, not a soft discount, so it can't be "won back" the way a
-        //multiplicative repetition_penalty eventually can be by a strong
-        //enough raw logit.
-        if let Some(n) = self.config.no_repeat_ngram_size {
-            if n >= 2 {
-                Self::apply_no_repeat_ngram(&mut logits_vec, previous_tokens, n);
-            }
-        }
-
-        //Check for Greedy Shortcut
-        // If temperature is effectively 0, just pick the max and save compute.
-        if self.config.temperature < 1e-5 {
-            return Self::greedy(&logits_vec);
-        }
-
-        //Temperature Scaling
-        if self.config.temperature != 1.0 {
-            Self::apply_temperature(&mut logits_vec, self.config.temperature);
-        }
-
-        //Top-K Filtering
-        if let Some(k) = self.config.top_k {
-            Self::apply_top_k(&mut logits_vec, k);
-        }
-
-        //Convert to Probabilities
-        let mut probs = Self::softmax(&logits_vec);
-
-        //Top-P (Nucleus) Filtering
-        if let Some(p) = self.config.top_p {
-            Self::apply_top_p(&mut probs, p);
-        }
-
-        //Final Stochastic Sample
+        let probs = self.distribution(logits, previous_tokens);
         Self::sample_from_probs(&probs, &mut self.rng)
     }
 
@@ -168,7 +194,7 @@ impl Sampler {
         let k = k.clamp(1, logits.len());
         let mut indices: Vec<usize> = (0..logits.len()).collect();
 
-        indices.select_nth_unstable_by(k - 1, |&a, &b| logits[b].partial_cmp(&logits[a]).unwrap());
+        indices.select_nth_unstable_by(k - 1, |&a, &b| logits[b].total_cmp(&logits[a]));
 
         let threshold = logits[indices[k - 1]];
         for l in logits.iter_mut() {
@@ -239,7 +265,7 @@ impl Sampler {
 
     fn apply_top_p(probs: &mut Vec<f32>, p: f32) {
         let mut indexed_probs: Vec<(usize, f32)> = probs.iter().copied().enumerate().collect();
-        indexed_probs.sort_by(|a, b| b.1.partial_cmp(&a.1).unwrap());
+        indexed_probs.sort_by(|a, b| b.1.total_cmp(&a.1));
 
         let mut cumulative_prob = 0.0;
         let mut cutoff_idx = indexed_probs.len();
@@ -269,8 +295,19 @@ impl Sampler {
 
     fn sample_from_probs(probs: &[f32], rng: &mut rand::rngs::StdRng) -> u32 {
         use rand::distributions::{Distribution, WeightedIndex};
-        let dist = WeightedIndex::new(probs).expect("Invalid probability distribution");
-        dist.sample(rng) as u32
+        match WeightedIndex::new(probs) {
+            Ok(dist) => dist.sample(rng) as u32,
+            // All-zero or non-finite weights (e.g. every token banned by an
+            // aggressive n-gram filter): fall back to the highest-probability
+            // finite entry instead of panicking.
+            Err(_) => probs
+                .iter()
+                .enumerate()
+                .filter(|(_, &w)| w.is_finite() && w > 0.0)
+                .max_by(|(_, a), (_, b)| a.total_cmp(b))
+                .map(|(i, _)| i as u32)
+                .unwrap_or(0),
+        }
     }
 }
 

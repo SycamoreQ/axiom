@@ -22,7 +22,7 @@ impl<B: Backend> DraftModel<B> {
             model,
             sampler,
             gamma,
-            min_gamma: 2,
+            min_gamma: 1,
             max_gamma: 6,
             rolling_acceptance: 0.8,
             kv_cache: Vec::new(),
@@ -105,16 +105,55 @@ impl<B: Backend> DraftModel<B> {
                 *k = k.narrow(1, 0, new_offset)?;
                 *v = v.narrow(1, 0, new_offset)?;
             }
+            // Metal KV cache has rank 3 ([max_seq_len, n_kv_heads, head_dim]).
+            // It is pre-allocated and overwritten by cache_write based on
+            // offset. It must NOT be narrowed.
         }
-        self.offset = new_offset;
+        // The draft model may have fed FEWER tokens than the target now
+        // covers: on a fully-accepted round the last accepted token was
+        // verified by the target but never run through the draft model.
+        // Never advance the draft offset past its real coverage — doing so
+        // makes catch_up_to() a no-op and permanently desyncs the draft KV
+        // cache (every later proposal is computed at the wrong position).
+        // catch_up_to() re-feeds the missing tokens on the next round.
+        self.offset = self.offset.min(new_offset);
         Ok(())
+    }
+
+    /// Number of tokens actually resident in the draft KV cache. For the
+    /// Candle (rank-4, append-only) cache this is read from the tensor shape;
+    /// for the Metal (rank-3, pre-allocated, offset-driven) cache the logical
+    /// length is the offset itself.
+    pub fn cache_len(&self) -> usize {
+        match self.kv_cache.first() {
+            Some((k, _)) => {
+                let dims = k.shape().dims();
+                if dims.len() == 4 {
+                    dims[1]
+                } else {
+                    self.offset
+                }
+            }
+            None => 0,
+        }
     }
 
     /// Generate `gamma` draft tokens using the draft model.
     ///
-    /// Uses the draft model's own KV cache. Returns a list of (token_id, logits) pairs
-    /// for verification by the target model.
-    pub fn draft(&mut self, session: &mut Session<B>) -> Result<Vec<(u32, Vec<f32>)>>
+    /// Uses the draft model's own KV cache. Returns a list of (token_id, logits)
+    /// pairs for verification by the target model.
+    ///
+    /// `need_logits` forces the non-fast sampling path so the returned logits
+    /// can be used to reconstruct the draft's sampling distribution `q` for
+    /// speculative verification. When the target is greedy the acceptance test
+    /// is plain equality and the logits are unneeded — then the Metal greedy
+    /// fast path (GPU-side argmax, no logits readback) may return empty
+    /// logits vectors.
+    pub fn draft(
+        &mut self,
+        session: &mut Session<B>,
+        need_logits: bool,
+    ) -> Result<Vec<(u32, Vec<f32>)>>
     where
         B::Tensor: Clone,
     {
@@ -143,8 +182,9 @@ impl<B: Backend> DraftModel<B> {
                 all_tokens.push(*t);
             }
 
-            let is_greedy = self.sampler.config().temperature < 1e-5;
+            let is_greedy = self.sampler.config().is_greedy();
             let (next_token, last_logits_vec) = if is_greedy
+                && !need_logits
                 && self.model.embedding.weight().device().is_metal()
                 && current_input.len() == 1
             {
@@ -254,7 +294,7 @@ mod tests {
     fn test_draft_returns_gamma_tokens() {
         let mut draft = make_draft(4);
         let mut session = make_session();
-        let pairs = draft.draft(&mut session).unwrap();
+        let pairs = draft.draft(&mut session, false).unwrap();
         assert_eq!(pairs.len(), 4);
     }
 
@@ -262,7 +302,7 @@ mod tests {
     fn test_draft_logits_have_correct_vocab_size() {
         let mut draft = make_draft(3);
         let mut session = make_session();
-        let pairs = draft.draft(&mut session).unwrap();
+        let pairs = draft.draft(&mut session, false).unwrap();
         for (_, logits) in &pairs {
             assert_eq!(logits.len(), 256);
         }
@@ -272,7 +312,7 @@ mod tests {
     fn test_draft_zero_gamma_returns_empty() {
         let mut draft = make_draft(0);
         let mut session = make_session();
-        let pairs = draft.draft(&mut session).unwrap();
+        let pairs = draft.draft(&mut session, false).unwrap();
         assert!(pairs.is_empty());
     }
 
@@ -282,7 +322,7 @@ mod tests {
         let mut session = make_session();
         let offset_before = session.offset;
         let generated_before = session.generated_tokens.len();
-        draft.draft(&mut session).unwrap();
+        draft.draft(&mut session, false).unwrap();
         assert_eq!(session.offset, offset_before);
         assert_eq!(session.generated_tokens.len(), generated_before);
     }
@@ -291,7 +331,7 @@ mod tests {
     fn test_draft_token_ids_in_vocab_range() {
         let mut draft = make_draft(4);
         let mut session = make_session();
-        let pairs = draft.draft(&mut session).unwrap();
+        let pairs = draft.draft(&mut session, false).unwrap();
         for (token, _) in &pairs {
             assert!((*token as usize) < 256, "token {} out of vocab", token);
         }
