@@ -41,13 +41,12 @@ pub fn dequantize(data: &[u8], dtype: GgufDType, numel: usize) -> Vec<f32> {
         GgufDType::Q6_K => dequantize_q6_k(data, numel),
         GgufDType::Q2_K => dequantize_q2_k(data, numel),
         GgufDType::Q3_K => dequantize_q3_k(data, numel),
-        _ => {
-            eprintln!(
-                "WARNING: dequantize called for unsupported dtype {:?} — returning zeros",
-                dtype
-            );
-            vec![0.0f32; numel]
-        }
+        _ => panic!(
+            "dequantize: GGUF dtype {:?} is not supported. \
+             Previously this silently returned zeros — a model would load and emit garbage. \
+             Re-quantize the model to a supported format (F32/F16/BF16/Q4_0/Q4_1/Q5_0/Q8_0/Q2_K/Q3_K/Q4_K/Q6_K).",
+            dtype
+        ),
     }
 }
 
@@ -541,11 +540,12 @@ mod tests {
     }
 
     #[test]
-    fn test_dequantize_unsupported_returns_zeros() {
+    #[should_panic(expected = "not supported")]
+    fn test_dequantize_unsupported_panics() {
+        // Used to silently return zeros (model loads, output is garbage).
+        // Now it fails loudly at load time.
         let data = vec![0u8; 100];
-        let out = dequantize(&data, GgufDType::IQ1_S, 32);
-        assert_eq!(out.len(), 32);
-        assert!(out.iter().all(|&v| v == 0.0));
+        let _ = dequantize(&data, GgufDType::IQ1_S, 32);
     }
 
     #[test]

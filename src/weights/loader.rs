@@ -816,9 +816,10 @@ mod tests {
 
     #[test]
     fn test_load_from_gguf_real_file() {
-        let path = Path::new("testdata/tinyllama.gguf");
+        // Used to point at a nonexistent tinyllama.gguf and silently skip.
+        let path = Path::new("testdata/Llama-3.2-1B-Instruct-Q4_K_M.gguf");
         if !path.exists() {
-            return;
+            panic!("testdata/Llama-3.2-1B-Instruct-Q4_K_M.gguf missing — fetch the model; loader tests must not silently skip");
         }
 
         use crate::core::backend::CandleBackend;
@@ -828,9 +829,9 @@ mod tests {
 
     #[test]
     fn test_config_from_real_gguf() {
-        let path = Path::new("testdata/tinyllama.gguf");
+        let path = Path::new("testdata/Llama-3.2-1B-Instruct-Q4_K_M.gguf");
         if !path.exists() {
-            return;
+            panic!("testdata/Llama-3.2-1B-Instruct-Q4_K_M.gguf missing — fetch the model; loader tests must not silently skip");
         }
 
         let gguf = GgufFile::from_file(path).unwrap();

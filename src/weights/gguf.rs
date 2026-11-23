@@ -3,7 +3,6 @@ use memmap2::Mmap;
 use std::collections::HashMap;
 use std::io::{Cursor, Read};
 use std::path::Path;
-use tokio::io::AsyncSeekExt;
 
 /*
 GGUF is the binary format used by llama.cpp and most community model distributions.
@@ -671,12 +670,15 @@ mod tests {
     }
 
     // ── real file ──
+    // Uses the repo's canonical test model. These used to point at a
+    // `testdata/tinyllama.gguf` that never existed, so they silently passed
+    // as no-ops.
 
     #[test]
     fn test_real_gguf_file() {
-        let path = std::path::Path::new("testdata/tinyllama.gguf");
+        let path = std::path::Path::new("testdata/Llama-3.2-1B-Instruct-Q4_K_M.gguf");
         if !path.exists() {
-            return;
+            panic!("testdata/Llama-3.2-1B-Instruct-Q4_K_M.gguf missing — GGUF parser tests are not no-ops, fetch the model");
         }
         let gguf = GgufFile::from_file(path).unwrap();
         assert!(!gguf.metadata.is_empty());
@@ -686,9 +688,9 @@ mod tests {
 
     #[test]
     fn test_real_gguf_tensor_data() {
-        let path = std::path::Path::new("testdata/tinyllama.gguf");
+        let path = std::path::Path::new("testdata/Llama-3.2-1B-Instruct-Q4_K_M.gguf");
         if !path.exists() {
-            return;
+            panic!("testdata/Llama-3.2-1B-Instruct-Q4_K_M.gguf missing — GGUF parser tests are not no-ops, fetch the model");
         }
         let gguf = GgufFile::from_file(path).unwrap();
         // embedding table always present in LLaMA

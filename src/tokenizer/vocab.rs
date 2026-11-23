@@ -103,6 +103,14 @@ impl Vocab {
         self.special_token_ids.contains(&id)
     }
 
+    /// True when the vocab uses SentencePiece whitespace markers (`▁`,
+    /// U+2581) instead of the GPT-2 byte-level mapping (`Ġ`, U+0120).
+    /// Detected from the token strings themselves, so GGUF LLaMA-class
+    /// vocabs are handled without extra metadata.
+    pub fn is_sentencepiece(&self) -> bool {
+        self.tokens.iter().any(|t| t.starts_with('\u{2581}'))
+    }
+
     pub fn bos_id(&self) -> Option<TokenID> {
         self.bos_id
     }
