@@ -183,9 +183,12 @@ version does not support.
 #### Conditions and measurement notes
 
 - Apple M4, 10-core CPU/GPU, 16 GB unified memory, macOS 27.2.1, arm64, Metal 4.
-- Axiom model: Llama 3.2 1B Instruct GGUF Q4_K_M, SHA-256.
+- Axiom model: Llama 3.2 1B Instruct GGUF Q4_K_M, repository revision
+  `067b946cf014b7c697f3654f621d577a3e3afd1c`; SHA-256
+  `6f85a640a97cf2bf5b8e764087b1e83da0fdb51d7c9fab7d0fece9385611df83`.
 - vllm-mlx 0.6.0, MLX 0.32.5, mlx-lm 0.31.3, Python 3.12.14; model
-  `mlx-community/Llama-3.2-1B-Instruct-4bit`, revision.
+  `mlx-community/Llama-3.2-1B-Instruct-4bit`, revision
+  `08231374eeacb049a0eade7922910865b8fce912`.
 - Both used temperature 0, top-p 0.9, top-k 50, repetition penalty 1.1, and a
   64-token output cap. vllm-mlx prefix caching was disabled; model startup was
   excluded. The native macOS vllm-mlx server was used because the running
@@ -206,14 +209,44 @@ of the ten-prompt comparison.
 
 ## Build & Run
 
+On Apple Silicon, build with Metal support. The GGUF weights are local-only and
+ignored by Git; put `Llama-3.2-1B-Instruct-Q4_K_M.gguf` in `models/` (or replace
+the path below with your own GGUF). The tokenizer JSON is tracked in `testdata/`.
+
 ```bash
-# Metal backend (Apple Silicon)
+# Build the Metal engine
 cargo build --release --features metal
 
-# Run the smoke test
+# Run one prompt and print generated text and throughput
 cargo run --release --features metal --bin smoke -- \
-    <path-to-gguf> <path-to-tokenizer.json> "<prompt>" <max_new_tokens> <temperature>
+    models/Llama-3.2-1B-Instruct-Q4_K_M.gguf \
+    testdata/tokenizer_llama.json \
+    "Explain quantum computing in one short paragraph." 64 0.0
+
+# One-time setup: real-GGUF tests expect the model under testdata/
+ln -s ../models/Llama-3.2-1B-Instruct-Q4_K_M.gguf \
+    testdata/Llama-3.2-1B-Instruct-Q4_K_M.gguf
+
+# Run the Rust test suite (CPU/default backend)
+cargo test
+
+# Run tests with the Apple Metal feature enabled
+cargo test --features metal
+
+# Profile TTFT and decode throughput for three measured runs (after one warmup)
+cargo run --release --features metal --bin profile_inference -- \
+    models/Llama-3.2-1B-Instruct-Q4_K_M.gguf \
+    testdata/tokenizer_llama.json \
+    --prompt "Explain quantum computing in one short paragraph." \
+    --max-tokens 64 --temperature 0 --warmup 1 --runs 3 \
+    --json /tmp/axiom-profile.json --quiet
 ```
+
+The GGUF loader tests require the local model at the symlinked `testdata/` path;
+the smoke and profiler commands load it from `models/`. The profiler reports
+TTFT through the first generated token (including prefill); decode throughput
+excludes that first token. Use `--help` with `profile_inference` to see all
+options.
 
 ## Status
 
