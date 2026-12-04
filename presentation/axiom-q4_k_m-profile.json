@@ -1,0 +1,557 @@
+{
+  "model_path": "models/Llama-3.2-1B-Instruct-Q4_K_M.gguf",
+  "device": "Apple Silicon Metal",
+  "prompt_tokens": 24,
+  "generated_tokens": 32,
+  "total_tokens": 56,
+  "tokenization_time_ms": 0.15341700000000003,
+  "ttft_ms": 352.73229200000003,
+  "prefill_throughput_tok_s": 68.04026890738997,
+  "decode_time_ms": 570.7029590000001,
+  "decode_throughput_tok_s": 54.31897541642147,
+  "total_inference_time_ms": 923.4352509999999,
+  "end_to_end_time_ms": 923.7185420000001,
+  "overall_throughput_tok_s": 34.65321468435041,
+  "itl_stats": {
+    "count": 31,
+    "mean_ms": 18.409772870967746,
+    "median_ms": 18.353042,
+    "p90_ms": 18.823125,
+    "p95_ms": 19.112709,
+    "p99_ms": 19.421167,
+    "min_ms": 17.818707999999997,
+    "max_ms": 19.421167,
+    "std_dev_ms": 0.37366561447470337,
+    "tokens_per_sec": 54.31897541642147
+  },
+  "step_latency_stats": {
+    "count": 31,
+    "mean_ms": 18.409772870967746,
+    "median_ms": 18.353042,
+    "p90_ms": 18.823125,
+    "p95_ms": 19.112709,
+    "p99_ms": 19.421167,
+    "min_ms": 17.818707999999997,
+    "max_ms": 19.421167,
+    "std_dev_ms": 0.37366561447470337,
+    "tokens_per_sec": 54.31897541642147
+  },
+  "speculative": null,
+  "resource_diff": {
+    "wall_time_ms": 923.712834,
+    "delta_rss_mb": -215.21875,
+    "peak_rss_mb": 2625.984375,
+    "current_rss_mb": 882.828125,
+    "user_cpu_ms": 14.495,
+    "system_cpu_ms": 7.288,
+    "total_cpu_ms": 21.783,
+    "cpu_utilization_pct": 2.358200427471813
+  },
+  "memory": {
+    "host_initial_rss_mb": 1098.046875,
+    "host_peak_rss_mb": 2625.984375,
+    "host_delta_rss_mb": -215.21875,
+    "metal_pool_capacity_mb": 1024.0,
+    "metal_pool_peak_mb": 55.6875,
+    "metal_pool_active_mb": 2.8095703125
+  },
+  "token_timings": [
+    {
+      "step": 0,
+      "token_id": 8586,
+      "token_str": "Here",
+      "latency_ms": 352.73229200000003,
+      "is_prefill": true,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 1,
+      "token_id": 527,
+      "token_str": " are",
+      "latency_ms": 17.818707999999997,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 2,
+      "token_id": 279,
+      "token_str": " the",
+      "latency_ms": 17.992500000000003,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 3,
+      "token_id": 16188,
+      "token_str": " fundamental",
+      "latency_ms": 18.01525,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 4,
+      "token_id": 58014,
+      "token_str": " Principles",
+      "latency_ms": 17.914792,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 5,
+      "token_id": 315,
+      "token_str": " of",
+      "latency_ms": 18.25075,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 6,
+      "token_id": 56413,
+      "token_str": " Quantum",
+      "latency_ms": 18.054084000000003,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 7,
+      "token_id": 46879,
+      "token_str": " Computing",
+      "latency_ms": 18.195333,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 8,
+      "token_id": 304,
+      "token_str": " in",
+      "latency_ms": 18.049374999999998,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 9,
+      "token_id": 2380,
+      "token_str": " three",
+      "latency_ms": 17.977333,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 10,
+      "token_id": 4228,
+      "token_str": " easy",
+      "latency_ms": 18.077541999999998,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 11,
+      "token_id": 4791,
+      "token_str": "-to",
+      "latency_ms": 18.591832999999998,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 12,
+      "token_id": 72207,
+      "token_str": "-under",
+      "latency_ms": 18.33775,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 13,
+      "token_id": 2752,
+      "token_str": "stand",
+      "latency_ms": 18.265125,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 14,
+      "token_id": 17889,
+      "token_str": " bullet",
+      "latency_ms": 18.217958,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 15,
+      "token_id": 3585,
+      "token_str": " points",
+      "latency_ms": 18.132125,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 16,
+      "token_id": 1473,
+      "token_str": ":\n\n",
+      "latency_ms": 18.1745,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 17,
+      "token_id": 6806,
+      "token_str": "•",
+      "latency_ms": 18.823125,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 18,
+      "token_id": 3146,
+      "token_str": " **",
+      "latency_ms": 18.705458,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 19,
+      "token_id": 45320,
+      "token_str": "Quant",
+      "latency_ms": 18.433083999999997,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 20,
+      "token_id": 372,
+      "token_str": "um",
+      "latency_ms": 18.691291,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 21,
+      "token_id": 7445,
+      "token_str": " Super",
+      "latency_ms": 19.421167,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 22,
+      "token_id": 3571,
+      "token_str": "position",
+      "latency_ms": 19.112709,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 23,
+      "token_id": 96618,
+      "token_str": "**:",
+      "latency_ms": 18.657458,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 24,
+      "token_id": 56413,
+      "token_str": " Quantum",
+      "latency_ms": 19.105667,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 25,
+      "token_id": 19002,
+      "token_str": " computers",
+      "latency_ms": 18.632292000000003,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 26,
+      "token_id": 1005,
+      "token_str": " use",
+      "latency_ms": 18.353042,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 27,
+      "token_id": 264,
+      "token_str": " a",
+      "latency_ms": 18.480083,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 28,
+      "token_id": 25885,
+      "token_str": " phenomenon",
+      "latency_ms": 18.576792,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 29,
+      "token_id": 2663,
+      "token_str": " called",
+      "latency_ms": 18.591417,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 30,
+      "token_id": 2307,
+      "token_str": " super",
+      "latency_ms": 18.483375,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 31,
+      "token_id": 3571,
+      "token_str": "position",
+      "latency_ms": 18.571041,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    }
+  ],
+  "step_timings": [
+    {
+      "step": 0,
+      "duration_ms": 352.73229200000003,
+      "tokens_emitted": 1,
+      "is_prefill": true,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 1,
+      "duration_ms": 17.818707999999997,
+      "tokens_emitted": 1,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 2,
+      "duration_ms": 17.992500000000003,
+      "tokens_emitted": 1,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 3,
+      "duration_ms": 18.01525,
+      "tokens_emitted": 1,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 4,
+      "duration_ms": 17.914792,
+      "tokens_emitted": 1,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 5,
+      "duration_ms": 18.25075,
+      "tokens_emitted": 1,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 6,
+      "duration_ms": 18.054084000000003,
+      "tokens_emitted": 1,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 7,
+      "duration_ms": 18.195333,
+      "tokens_emitted": 1,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 8,
+      "duration_ms": 18.049374999999998,
+      "tokens_emitted": 1,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 9,
+      "duration_ms": 17.977333,
+      "tokens_emitted": 1,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 10,
+      "duration_ms": 18.077541999999998,
+      "tokens_emitted": 1,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 11,
+      "duration_ms": 18.591832999999998,
+      "tokens_emitted": 1,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 12,
+      "duration_ms": 18.33775,
+      "tokens_emitted": 1,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 13,
+      "duration_ms": 18.265125,
+      "tokens_emitted": 1,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 14,
+      "duration_ms": 18.217958,
+      "tokens_emitted": 1,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 15,
+      "duration_ms": 18.132125,
+      "tokens_emitted": 1,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 16,
+      "duration_ms": 18.1745,
+      "tokens_emitted": 1,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 17,
+      "duration_ms": 18.823125,
+      "tokens_emitted": 1,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 18,
+      "duration_ms": 18.705458,
+      "tokens_emitted": 1,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 19,
+      "duration_ms": 18.433083999999997,
+      "tokens_emitted": 1,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 20,
+      "duration_ms": 18.691291,
+      "tokens_emitted": 1,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 21,
+      "duration_ms": 19.421167,
+      "tokens_emitted": 1,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 22,
+      "duration_ms": 19.112709,
+      "tokens_emitted": 1,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 23,
+      "duration_ms": 18.657458,
+      "tokens_emitted": 1,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 24,
+      "duration_ms": 19.105667,
+      "tokens_emitted": 1,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 25,
+      "duration_ms": 18.632292000000003,
+      "tokens_emitted": 1,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 26,
+      "duration_ms": 18.353042,
+      "tokens_emitted": 1,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 27,
+      "duration_ms": 18.480083,
+      "tokens_emitted": 1,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 28,
+      "duration_ms": 18.576792,
+      "tokens_emitted": 1,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 29,
+      "duration_ms": 18.591417,
+      "tokens_emitted": 1,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 30,
+      "duration_ms": 18.483375,
+      "tokens_emitted": 1,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    },
+    {
+      "step": 31,
+      "duration_ms": 18.571041,
+      "tokens_emitted": 1,
+      "is_prefill": false,
+      "draft_tokens_count": null
+    }
+  ],
+  "multi_run": {
+    "num_runs": 5,
+    "ttft_ms_min": 352.73229200000003,
+    "ttft_ms_median": 354.478125,
+    "ttft_ms_max": 356.091792,
+    "ttft_ms_std_dev": 1.1671490831376372,
+    "decode_tok_s_min": 53.83006728487524,
+    "decode_tok_s_median": 54.31897541642147,
+    "decode_tok_s_max": 54.71697032855437,
+    "decode_tok_s_std_dev": 0.2991881374902129,
+    "total_ms_min": 922.1052060000002,
+    "total_ms_median": 923.4352509999999,
+    "total_ms_max": 930.3644569999998,
+    "total_ms_std_dev": 3.105817018448438
+  }
+}
