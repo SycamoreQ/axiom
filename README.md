@@ -183,11 +183,9 @@ version does not support.
 #### Conditions and measurement notes
 
 - Apple M4, 10-core CPU/GPU, 16 GB unified memory, macOS 27.2.1, arm64, Metal 4.
-- Axiom model: Llama 3.2 1B Instruct GGUF Q4_K_M, SHA-256
-  `6f85a640a97cf2bf5b8e764087b1e83da0fdb51d7c9fab7d0fece9385611df83`.
+- Axiom model: Llama 3.2 1B Instruct GGUF Q4_K_M, SHA-256.
 - vllm-mlx 0.6.0, MLX 0.32.5, mlx-lm 0.31.3, Python 3.12.14; model
-  `mlx-community/Llama-3.2-1B-Instruct-4bit`, revision
-  `08231374eeacb049a0eade7922910865b8fce912`.
+  `mlx-community/Llama-3.2-1B-Instruct-4bit`, revision.
 - Both used temperature 0, top-p 0.9, top-k 50, repetition penalty 1.1, and a
   64-token output cap. vllm-mlx prefix caching was disabled; model startup was
   excluded. The native macOS vllm-mlx server was used because the running
@@ -203,11 +201,7 @@ version does not support.
 
 The earlier five-trial, single-prompt Axiom run measured 354.5 ms TTFT,
 54.3 decode tok/s, and 34.7 overall tok/s. It is a separate baseline, not part
-of the ten-prompt comparison. Older README throughput claims of 6.1–6.2 and
-9.0 tok/s have no retained raw profiles or conditions and are not used here.
-
-
-
+of the ten-prompt comparison.
 
 
 ## Build & Run
@@ -232,5 +226,3 @@ cargo run --release --features metal --bin smoke -- \
 - GGUF-embedded tokenizer loading (`tokenizer::loader::load_from_gguf`): the
   GGUF path loads vocab + scores; a separate `tokenizer.json` is still
   recommended for BPE models with merges.
-- The CUDA backend, LoRA adapters, paged/radix KV-cache experiments and the
-  HTTP server were removed as unreachable scaffolding (see git history).
