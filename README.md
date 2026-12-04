@@ -3,8 +3,13 @@
 A large language model inference engine built in Rust, targeting Apple Silicon via
 Metal. Axiom loads GGUF-quantized LLaMA-family models and runs inference through a
 hand-written Metal Shading Language kernel path, with a generic (backend-agnostic)
-CPU fallback used for anything not yet on the fast path. Mixture-of-Experts support
-is under active development on top of this foundation and isn't covered here.
+CPU fallback used for anything not yet on the fast path. This document covers the
+project through the dense LLaMA (Llama 3.2 1B) milestone — Metal-accelerated prefill
+and decode. In a ten-prompt Apple M4 benchmark, Axiom measured 50.2 decode tok/s
+versus 121.0 tok/s for native vllm-mlx; the model quantizations differ, so treat
+this as a directional engine comparison. See [Performance](#performance) for
+conditions and measurement caveats. Mixture-of-Experts support is under active
+development on top of this foundation and isn't covered here.
 
 ---
 
@@ -149,21 +154,58 @@ tokens/sec.
 
 ## Performance
 
-Benchmarks live in committed `*_profile.json` files, produced by
-`profile_inference.rs` (warmup + repeated trials, per-token timings, JSON
-export). Llama 3.2 1B Instruct Q4_K_M, 24-token prompt, 32 greedy tokens:
+### Ten-prompt Axiom vs. vllm-mlx
 
-- **Axiom (Metal): ~56 tok/s decode, ~261 ms TTFT** (`main_profile.json`)
-- **MLX reference (4-bit): ~125 tok/s decode, ~38 ms TTFT**
-  (`mlx_llama32_1b_profile.json`, produced by `bench_mlx.py`)
+Ten varied prompts (17–200 input tokens) were run on an Apple M4, with one warmup
+and three measured trials per prompt at concurrency 1. Both engines received
+exactly the same prompt token counts. The table shows the median of the ten
+prompt-level medians; ranges are the minimum and maximum of those ten medians.
 
-The gap is dominated by per-position prefill attention dispatches and
-full-vocab logits at prefill (see `analysis.md`). Regenerate with:
+| Metric | Axiom (Rust/Metal, GGUF Q4_K_M) | vllm-mlx (MLX 4-bit) |
+|---|---:|---:|
+| TTFT | 516.8 ms (269.2–3,296.2) | 111.2 ms (67.3–233.6) |
+| Decode inter-token latency | 19.94 ms (18.93–22.82) | 8.27 ms (8.09–8.45) |
+| Decode throughput | 50.2 tok/s (43.8–52.8) | 121.0 tok/s (118.4–123.6) |
+| Overall generated-token throughput | 30.8 tok/s (13.5–39.6) | 96.7 tok/s (31.1–100.8) |
 
-```bash
-cargo run --release --features metal --bin profile_inference -- \
-    testdata/Llama-3.2-1B-Instruct-Q4_K_M.gguf --warmup 1 --runs 3 --json main_profile.json
-```
+Across prompts, the median per-prompt decode-rate ratio was 2.42× for vllm-mlx
+over Axiom; the median per-prompt Axiom/vllm-mlx TTFT ratio was 4.62×. The
+longest prompt (200 tokens) had 3.30 s Axiom TTFT versus 233.6 ms for vllm-mlx.
+These are serving-path measurements, not kernel-only timings. Axiom's overall
+rate uses local profiler inference time; vllm-mlx's includes loopback HTTP
+request/stream time.
+
+The comparison is directional rather than perfectly controlled: Axiom uses a
+GGUF Q4_K_M model, while vllm-mlx uses the MLX-community 4-bit checkpoint
+(group size 64). Axiom also enables `no_repeat_ngram_size=3`, which this vllm-mlx
+version does not support.
+
+#### Conditions and measurement notes
+
+- Apple M4, 10-core CPU/GPU, 16 GB unified memory, macOS 27.2.1, arm64, Metal 4.
+- Axiom model: Llama 3.2 1B Instruct GGUF Q4_K_M, SHA-256
+  `6f85a640a97cf2bf5b8e764087b1e83da0fdb51d7c9fab7d0fece9385611df83`.
+- vllm-mlx 0.6.0, MLX 0.32.5, mlx-lm 0.31.3, Python 3.12.14; model
+  `mlx-community/Llama-3.2-1B-Instruct-4bit`, revision
+  `08231374eeacb049a0eade7922910865b8fce912`.
+- Both used temperature 0, top-p 0.9, top-k 50, repetition penalty 1.1, and a
+  64-token output cap. vllm-mlx prefix caching was disabled; model startup was
+  excluded. The native macOS vllm-mlx server was used because the running
+  Linux/arm64 Docker environment cannot access Apple Metal.
+- Decode tok/s is recomputed as `(generated tokens - 1) / time between first and
+  last generated-token events`. vllm-mlx stream event counts matched API usage
+  counts. No MSL-kernel TFLOP/s is reported: the run did not capture defensible
+  per-kernel timings and operation counts.
+- vllm-mlx process RSS peaked at 1,292 MB; its MLX-reported Metal memory peaked
+  at 0.95 GB. Axiom profiler process high-water RSS had a 3,490 MB median across
+  prompts. These memory readings use different sampling methods and should not
+  be treated as a direct memory-efficiency comparison.
+
+The earlier five-trial, single-prompt Axiom run measured 354.5 ms TTFT,
+54.3 decode tok/s, and 34.7 overall tok/s. It is a separate baseline, not part
+of the ten-prompt comparison. Older README throughput claims of 6.1–6.2 and
+9.0 tok/s have no retained raw profiles or conditions and are not used here.
+
 
 
 
