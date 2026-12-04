@@ -331,5 +331,8 @@ TSWLatexianTemp*
 *.gguf
 testdata/*.gguf
 /models/Llama-3.2-1B-Instruct-Q4_K_M.gguf
+/mlx_llama32_1b_profile.json
+/*profile*.json
+/presentation/
 .DS_Store
 Cargo.lock

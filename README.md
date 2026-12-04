@@ -174,16 +174,7 @@ request/stream time.
 The comparison is directional rather than perfectly controlled: Axiom uses a
 GGUF Q4_K_M model, while vllm-mlx uses the MLX-community 4-bit checkpoint
 (group size 64). Axiom also enables `no_repeat_ngram_size=3`, which this vllm-mlx
-version does not support. See the [full benchmark report](presentation/benchmark-review.md)
-and [raw results](presentation/ten-prompt-comparison.json).
-
-#### Charts
-
-![Decode throughput by prompt](presentation/ten-prompt-decode-throughput.svg)
-
-[TTFT by prompt](presentation/ten-prompt-ttft.svg) ·
-[Inter-token latency by prompt](presentation/ten-prompt-inter-token-latency.svg) ·
-[Prompt length vs. TTFT](presentation/ten-prompt-length-vs-ttft.svg)
+version does not support.
 
 #### Conditions and measurement notes
 
@@ -211,10 +202,6 @@ The earlier five-trial, single-prompt Axiom run measured 354.5 ms TTFT,
 of the ten-prompt comparison. Older README throughput claims of 6.1–6.2 and
 9.0 tok/s have no retained raw profiles or conditions and are not used here.
 
-The reproducible runner is
-[`presentation/run_10_prompt_comparison.py`](presentation/run_10_prompt_comparison.py);
-the exact prompt set is in
-[`presentation/benchmark-prompts.json`](presentation/benchmark-prompts.json).
 
 
 
