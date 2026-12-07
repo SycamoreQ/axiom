@@ -27,8 +27,8 @@ fancy-regex = "0.13"
 
 # Tensor backend — Candle (HuggingFace)
 # CPU-only for now, CUDA feature enabled in the cuda profile below
-candle-core = { version = "0.6", features = ["accelerate"] }
-candle-nn   = { version = "0.6", features = ["accelerate"] }
+candle-core = { version = "0.6" }
+candle-nn   = { version = "0.6" }
 
 # Apple Accelerate BLAS bindings
 accelerate-src = { version = "0.3", optional = true }
@@ -40,6 +40,12 @@ accelerate-src = { version = "0.3", optional = true }
 objc2-metal = { version = "0.3", features = ["MTLDevice", "MTLBuffer", "MTLCommandQueue", "MTLCommandBuffer", "MTLCommandEncoder", "MTLComputeCommandEncoder", "MTLComputePass", "MTLComputePipeline", "MTLFunctionDescriptor", "MTLFunctionHandle", "MTLLibrary"], optional = true }
 objc2-foundation = { version = "0.3", optional = true }
 objc2 = { version = "0.6", optional = true }
+
+# Candle's Accelerate feature links Apple's Accelerate framework. Keep it
+# enabled for Apple builds without activating it in Linux CI.
+[target.'cfg(target_vendor = "apple")'.dependencies]
+candle-core = { version = "0.6", features = ["accelerate"] }
+candle-nn = { version = "0.6", features = ["accelerate"] }
 
 # Memory-mapped weight files
 memmap2 = "0.9"
