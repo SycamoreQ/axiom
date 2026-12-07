@@ -41,12 +41,6 @@ objc2-metal = { version = "0.3", features = ["MTLDevice", "MTLBuffer", "MTLComma
 objc2-foundation = { version = "0.3", optional = true }
 objc2 = { version = "0.6", optional = true }
 
-# Candle's Accelerate feature links Apple's Accelerate framework. Keep it
-# enabled for Apple builds without activating it in Linux CI.
-[target.'cfg(target_vendor = "apple")'.dependencies]
-candle-core = { version = "0.6", features = ["accelerate"] }
-candle-nn = { version = "0.6", features = ["accelerate"] }
-
 # Memory-mapped weight files
 memmap2 = "0.9"
 
@@ -67,6 +61,13 @@ tempfile = "3"
 unix-ts = "1.0.0"
 libc = "0.2"
 tracing-chrome = { version = "0.7", optional = true }
+
+# Candle's Accelerate feature links Apple's Accelerate framework. Keep it
+# enabled for Apple builds without activating it in Linux CI.
+[target.'cfg(target_vendor = "apple")'.dependencies]
+candle-core = { version = "0.6", features = ["accelerate"] }
+candle-nn = { version = "0.6", features = ["accelerate"] }
+
 # ------------------------------------------------------------------------------
 # Feature flags
 # ------------------------------------------------------------------------------
