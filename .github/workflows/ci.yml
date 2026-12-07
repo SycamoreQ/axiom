@@ -1,0 +1,57 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  linux:
+    name: Linux CPU
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt
+      - uses: Swatinem/rust-cache@v2
+      - name: Check formatting of changed Rust files
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          if [[ -z "$BASE_SHA" || "$BASE_SHA" =~ ^0+$ ]]; then
+            echo "No comparison commit available; skipping changed-file formatting check."
+            exit 0
+          fi
+          mapfile -t rust_files < <(
+            git diff --name-only --diff-filter=ACMRT "$BASE_SHA" "$GITHUB_SHA" -- '*.rs'
+          )
+          if (( ${#rust_files[@]} == 0 )); then
+            echo "No changed Rust files to format-check."
+            exit 0
+          fi
+          rustfmt --edition 2021 --check "${rust_files[@]}"
+      - name: Run Clippy
+        run: cargo clippy --all-targets --locked
+      - name: Run CPU tests
+        run: cargo test --locked
+
+  metal:
+    name: macOS Metal
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Run Metal tests
+        run: cargo test --features metal --locked

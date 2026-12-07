@@ -39,6 +39,7 @@ const GEMV_Q4_K_MSL: &str = include_str!("kernels/gemv_q4_k.metal");
 const GEMV_Q6_K_MSL: &str = include_str!("kernels/gemv_q6_k.metal");
 const GEMV_Q8_0_MSL: &str = include_str!("kernels/gemv_q8_0.metal");
 const ATTN_DECODE_MSL: &str = include_str!("kernels/attention_decode.metal");
+const PREFILL_FLASH_ATTN_MSL: &str = include_str!("kernels/flashattn_f32.metal");
 const ADD_RMS_NORM_MSL: &str = include_str!("kernels/add_rms_norm.metal");
 const ROPE_CACHE_WRITE_MSL: &str = include_str!("kernels/rope_cache_write.metal");
 const ARGMAX_MSL: &str = include_str!("kernels/argmax.metal");
@@ -75,6 +76,10 @@ pub struct MetalKernels {
     pub attention_decode_f16_pipeline: Retained<ProtocolObject<dyn MTLComputePipelineState>>,
     pub attention_decode_f32_pipeline: Retained<ProtocolObject<dyn MTLComputePipelineState>>,
     pub attention_decode_f32_kv_f16_pipeline: Retained<ProtocolObject<dyn MTLComputePipelineState>>,
+    pub prefill_flash_attn_f32_kv_f32_pipeline:
+        Retained<ProtocolObject<dyn MTLComputePipelineState>>,
+    pub prefill_flash_attn_f32_kv_f16_pipeline:
+        Retained<ProtocolObject<dyn MTLComputePipelineState>>,
     pub cache_write_f32_to_f16_pipeline: Retained<ProtocolObject<dyn MTLComputePipelineState>>,
     pub add_rms_norm_f32_pipeline: Retained<ProtocolObject<dyn MTLComputePipelineState>>,
     pub rope_cache_write_f32_to_f16_pipeline: Retained<ProtocolObject<dyn MTLComputePipelineState>>,
@@ -158,6 +163,14 @@ impl MetalKernels {
             attention_decode_f32_kv_f16_pipeline: build_pipeline(
                 ATTN_DECODE_MSL,
                 "attention_decode_f32_kv_f16",
+            )?,
+            prefill_flash_attn_f32_kv_f32_pipeline: build_pipeline(
+                PREFILL_FLASH_ATTN_MSL,
+                "prefill_flash_attn_f32_kv_f32",
+            )?,
+            prefill_flash_attn_f32_kv_f16_pipeline: build_pipeline(
+                PREFILL_FLASH_ATTN_MSL,
+                "prefill_flash_attn_f32_kv_f16",
             )?,
             cache_write_f32_to_f16_pipeline: build_pipeline(
                 CACHE_WRITE_F16_MSL,
@@ -1402,9 +1415,21 @@ impl MetalKernels {
 
         unsafe {
             encoder.setBuffer_offset_atIndex(Some(q.metal_buffer(allocator)), q.offset_bytes, 0);
-            encoder.setBuffer_offset_atIndex(Some(k_cache.metal_buffer(allocator)), k_cache.offset_bytes, 1);
-            encoder.setBuffer_offset_atIndex(Some(v_cache.metal_buffer(allocator)), v_cache.offset_bytes, 2);
-            encoder.setBuffer_offset_atIndex(Some(output.metal_buffer(allocator)), output.offset_bytes, 3);
+            encoder.setBuffer_offset_atIndex(
+                Some(k_cache.metal_buffer(allocator)),
+                k_cache.offset_bytes,
+                1,
+            );
+            encoder.setBuffer_offset_atIndex(
+                Some(v_cache.metal_buffer(allocator)),
+                v_cache.offset_bytes,
+                2,
+            );
+            encoder.setBuffer_offset_atIndex(
+                Some(output.metal_buffer(allocator)),
+                output.offset_bytes,
+                3,
+            );
 
             encoder.setBytes_length_atIndex(
                 NonNull::new_unchecked(&n_heads as *const u32 as *mut c_void),
@@ -1533,6 +1558,132 @@ impl MetalKernels {
         )
     }
 
+    #[allow(clippy::too_many_arguments)]
+    fn dispatch_prefill_flash_attention(
+        &self,
+        pipeline: &ProtocolObject<dyn MTLComputePipelineState>,
+        encoder: &ProtocolObject<dyn MTLComputeCommandEncoder>,
+        allocator: &MetalAllocator,
+        q: &BlockHandle,
+        k: &BlockHandle,
+        v: &BlockHandle,
+        output: &BlockHandle,
+        seq_len: u32,
+        kv_len: u32,
+        query_offset: u32,
+        n_heads: u32,
+        n_kv_heads: u32,
+        scale: f32,
+    ) -> Result<()> {
+        encoder.setComputePipelineState(pipeline);
+        unsafe {
+            for (block, index) in [(q, 0), (k, 1), (v, 2), (output, 3)] {
+                encoder.setBuffer_offset_atIndex(
+                    Some(block.metal_buffer(allocator)),
+                    block.offset_bytes,
+                    index,
+                );
+            }
+            for (value, index) in [
+                (&seq_len, 4),
+                (&kv_len, 5),
+                (&query_offset, 6),
+                (&n_heads, 7),
+                (&n_kv_heads, 8),
+            ] {
+                encoder.setBytes_length_atIndex(
+                    NonNull::new_unchecked(value as *const u32 as *mut c_void),
+                    std::mem::size_of::<u32>(),
+                    index,
+                );
+            }
+            encoder.setBytes_length_atIndex(
+                NonNull::new_unchecked(&scale as *const f32 as *mut c_void),
+                std::mem::size_of::<f32>(),
+                9,
+            );
+        }
+
+        let grid = MTLSize {
+            width: (seq_len as usize).div_ceil(8),
+            height: n_heads as usize,
+            depth: 1,
+        };
+        let threadgroup = MTLSize {
+            width: 32,
+            height: 1,
+            depth: 1,
+        };
+        unsafe { encoder.dispatchThreadgroups_threadsPerThreadgroup(grid, threadgroup) };
+        Ok(())
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub fn prefill_flash_attention_f32_kv_f32(
+        &self,
+        encoder: &ProtocolObject<dyn MTLComputeCommandEncoder>,
+        allocator: &MetalAllocator,
+        q: &BlockHandle,
+        k: &BlockHandle,
+        v: &BlockHandle,
+        output: &BlockHandle,
+        seq_len: u32,
+        kv_len: u32,
+        query_offset: u32,
+        n_heads: u32,
+        n_kv_heads: u32,
+        scale: f32,
+    ) -> Result<()> {
+        self.dispatch_prefill_flash_attention(
+            &self.prefill_flash_attn_f32_kv_f32_pipeline,
+            encoder,
+            allocator,
+            q,
+            k,
+            v,
+            output,
+            seq_len,
+            kv_len,
+            query_offset,
+            n_heads,
+            n_kv_heads,
+            scale,
+        )
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub fn prefill_flash_attention_f32_kv_f16(
+        &self,
+        encoder: &ProtocolObject<dyn MTLComputeCommandEncoder>,
+        allocator: &MetalAllocator,
+        q: &BlockHandle,
+        k: &BlockHandle,
+        v: &BlockHandle,
+        output: &BlockHandle,
+        seq_len: u32,
+        kv_len: u32,
+        query_offset: u32,
+        n_heads: u32,
+        n_kv_heads: u32,
+        scale: f32,
+    ) -> Result<()> {
+        self.dispatch_prefill_flash_attention(
+            &self.prefill_flash_attn_f32_kv_f16_pipeline,
+            encoder,
+            allocator,
+            q,
+            k,
+            v,
+            output,
+            seq_len,
+            kv_len,
+            query_offset,
+            n_heads,
+            n_kv_heads,
+            scale,
+        )
+    }
+
     pub fn add_rms_norm_f32(
         &self,
         encoder: &ProtocolObject<dyn MTLComputeCommandEncoder>,
@@ -1614,7 +1765,11 @@ impl MetalKernels {
         let is_neox_u32 = if is_neox { 1u32 } else { 0u32 };
 
         unsafe {
-            encoder.setBuffer_offset_atIndex(Some(src.metal_buffer(allocator)), src.offset_bytes, 0);
+            encoder.setBuffer_offset_atIndex(
+                Some(src.metal_buffer(allocator)),
+                src.offset_bytes,
+                0,
+            );
             encoder.setBuffer_offset_atIndex(
                 Some(k_cache.metal_buffer(allocator)),
                 k_cache.offset_bytes,

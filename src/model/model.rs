@@ -109,8 +109,10 @@ impl<B: Backend> LlamaModel<B> {
         offset: usize,
         max_seq_len: usize,
     ) -> Result<B::Tensor> {
-        let _span = tracing::info_span!("model_forward", seq_len = token_ids.len(), offset = offset).entered();
-        // Use the Metal fast path only for single‑token decode (seq_len == 1)
+        let _span =
+            tracing::info_span!("model_forward", seq_len = token_ids.len(), offset = offset)
+                .entered();
+        // Route Metal workloads through the Metal path for both prefill and decode.
         if self.embedding.weight().device().is_metal() {
             #[cfg(feature = "metal")]
             return self.forward_metal(token_ids, kv_cache, offset, max_seq_len);
@@ -424,17 +426,13 @@ impl<B: Backend> LlamaModel<B> {
             // (e.g. LLaMA), so zero cost for models that don't use them.
             let q_rope = match block.attn.q_norm() {
                 Some(norm) => {
-                    let q_normed = B::Tensor::uninit_pooled(
-                        &q.shape(),
-                        q.dtype(),
-                        q.device(),
-                    )?;
+                    let q_normed = B::Tensor::uninit_pooled(&q.shape(), q.dtype(), q.device())?;
                     runner.rms_norm(
                         q.as_metal()
                             .ok_or_else(|| CoreError::Internal("q not Metal".into()))?,
-                        norm.weight().as_metal().ok_or_else(|| {
-                            CoreError::Internal("q_norm weight not Metal".into())
-                        })?,
+                        norm.weight()
+                            .as_metal()
+                            .ok_or_else(|| CoreError::Internal("q_norm weight not Metal".into()))?,
                         q_normed
                             .as_metal()
                             .ok_or_else(|| CoreError::Internal("q_normed not Metal".into()))?,
@@ -446,17 +444,13 @@ impl<B: Backend> LlamaModel<B> {
             };
             let k_rope_input = match block.attn.k_norm() {
                 Some(norm) => {
-                    let k_normed = B::Tensor::uninit_pooled(
-                        &k.shape(),
-                        k.dtype(),
-                        k.device(),
-                    )?;
+                    let k_normed = B::Tensor::uninit_pooled(&k.shape(), k.dtype(), k.device())?;
                     runner.rms_norm(
                         k.as_metal()
                             .ok_or_else(|| CoreError::Internal("k not Metal".into()))?,
-                        norm.weight().as_metal().ok_or_else(|| {
-                            CoreError::Internal("k_norm weight not Metal".into())
-                        })?,
+                        norm.weight()
+                            .as_metal()
+                            .ok_or_else(|| CoreError::Internal("k_norm weight not Metal".into()))?,
                         k_normed
                             .as_metal()
                             .ok_or_else(|| CoreError::Internal("k_normed not Metal".into()))?,
@@ -526,9 +520,7 @@ impl<B: Backend> LlamaModel<B> {
             // downstream needs the CPU to see this data -- Metal already
             // sequences dependent GPU work correctly within one encoder.
 
-            // k_rope/v are [1, seq_len, n_kv_heads, head_dim] here (seq_len is
-            // always 1 for every call that reaches forward_metal, since the
-            // caller only routes single-token decode here). Flatten to
+            // k_rope/v are [1, seq_len, n_kv_heads, head_dim] here. Flatten to
             // [seq_len, n_kv_heads, head_dim] -- cache_write treats its src
             // and cache buffers as flat [positions, n_kv_heads, head_dim]
             // regardless of the Tensor's own declared shape.
@@ -623,58 +615,77 @@ impl<B: Backend> LlamaModel<B> {
                 None => (&k_flat, &v_flat),
             };
 
-            // One shared output buffer for the whole batch of query positions --
-            // FlashDecoding writes directly into row p via narrow(0, p, 1) during prefill,
-            // or directly into attn_out_all during single-token decode.
+            // One shared output buffer for the whole batch of query positions.
             let attn_out_all = B::Tensor::uninit_pooled(
                 &Shape::new(&[seq_len, n_heads, head_dim]),
                 x.dtype(),
                 x.device(),
             )?;
 
+            let valid_kv_len = offset + seq_len;
+
+            let q_3d = q_rope.squeeze(0)?.contiguous()?;
+
+            let k_3d = {
+                let squeezed = if k_for_attn.rank() == 4 {
+                    k_for_attn.squeeze(0)?
+                } else {
+                    k_for_attn.clone()
+                };
+                if squeezed.shape().dims()[0] > valid_kv_len {
+                    squeezed.narrow(0, 0, valid_kv_len)?.contiguous()?
+                } else {
+                    squeezed.contiguous()?
+                }
+            };
+
+            let v_3d = {
+                let squeezed = if v_for_attn.rank() == 4 {
+                    v_for_attn.squeeze(0)?
+                } else {
+                    v_for_attn.clone()
+                };
+                if squeezed.shape().dims()[0] > valid_kv_len {
+                    squeezed.narrow(0, 0, valid_kv_len)?.contiguous()?
+                } else {
+                    squeezed.contiguous()?
+                }
+            };
+
+            // The tiled kernel works on blocks of eight query positions, so
+            // keep the single-token decode path on its one-query kernel.
             if seq_len == 1 {
-                let valid_len = (offset + 1) as u32;
                 runner.attention_decode(
-                    q_rope
-                        .as_metal()
-                        .ok_or_else(|| CoreError::Internal("q_rope not Metal".into()))?,
-                    k_for_attn
-                        .as_metal()
-                        .ok_or_else(|| CoreError::Internal("k_for_attn not Metal".into()))?,
-                    v_for_attn
-                        .as_metal()
-                        .ok_or_else(|| CoreError::Internal("v_for_attn not Metal".into()))?,
+                    q_3d.as_metal()
+                        .ok_or_else(|| CoreError::Internal("q_3d not Metal".into()))?,
+                    k_3d.as_metal()
+                        .ok_or_else(|| CoreError::Internal("k_3d not Metal".into()))?,
+                    v_3d.as_metal()
+                        .ok_or_else(|| CoreError::Internal("v_3d not Metal".into()))?,
                     attn_out_all
                         .as_metal()
                         .ok_or_else(|| CoreError::Internal("attn_out_all not Metal".into()))?,
                     n_heads as u32,
                     n_kv_heads as u32,
                     head_dim as u32,
-                    valid_len,
+                    valid_kv_len as u32,
                 )?;
             } else {
-                for p in 0..seq_len {
-                    let q_p = q_rope.narrow(1, p, 1)?;
-                    let valid_len = (offset + p + 1) as u32;
-                    let attn_out_p = attn_out_all.narrow(0, p, 1)?;
-                    runner.attention_decode(
-                        q_p.as_metal()
-                            .ok_or_else(|| CoreError::Internal("q_p not Metal".into()))?,
-                        k_for_attn
-                            .as_metal()
-                            .ok_or_else(|| CoreError::Internal("k_for_attn not Metal".into()))?,
-                        v_for_attn
-                            .as_metal()
-                            .ok_or_else(|| CoreError::Internal("v_for_attn not Metal".into()))?,
-                        attn_out_p
-                            .as_metal()
-                            .ok_or_else(|| CoreError::Internal("attn_out_p not Metal".into()))?,
-                        n_heads as u32,
-                        n_kv_heads as u32,
-                        head_dim as u32,
-                        valid_len,
-                    )?;
-                }
+                runner.prefill_flash_attention(
+                    q_3d.as_metal()
+                        .ok_or_else(|| CoreError::Internal("q_3d not Metal".into()))?,
+                    k_3d.as_metal()
+                        .ok_or_else(|| CoreError::Internal("k_3d not Metal".into()))?,
+                    v_3d.as_metal()
+                        .ok_or_else(|| CoreError::Internal("v_3d not Metal".into()))?,
+                    attn_out_all
+                        .as_metal()
+                        .ok_or_else(|| CoreError::Internal("attn_out_all not Metal".into()))?,
+                    offset,
+                    n_heads,
+                    n_kv_heads,
+                    head_dim,
+                )?;
             }
 
             let attn_reshaped =
@@ -886,11 +897,7 @@ impl<B: Backend> LlamaModel<B> {
                     .ok_or_else(|| CoreError::Internal("logits_2d not Metal".into()))?,
             )?;
 
-            let token_out = B::Tensor::zeros(
-                &Shape::new(&[1]),
-                DType::U32,
-                x.device(),
-            )?;
+            let token_out = B::Tensor::zeros(&Shape::new(&[1]), DType::U32, x.device())?;
 
             runner.sample_argmax(
                 logits_2d
@@ -1286,12 +1293,7 @@ mod metal_tests {
         let mut cpu_model = LlamaModel::<CandleBackend>::new(&config, &Device::Cpu).unwrap();
         crate::tests::randomize_weights(&mut cpu_model, 2024, &Device::Cpu, config.vocab_size);
         let mut metal_model = LlamaModel::<MetalBackend>::new(&config, &metal_device).unwrap();
-        crate::tests::randomize_weights(
-            &mut metal_model,
-            2024,
-            &metal_device,
-            config.vocab_size,
-        );
+        crate::tests::randomize_weights(&mut metal_model, 2024, &metal_device, config.vocab_size);
         metal_model.prepare_metal().unwrap();
 
         let prompt = vec![3u32, 17, 8, 42, 255];
@@ -1322,21 +1324,24 @@ mod metal_tests {
         );
 
         // Greedy argmax agreement on the last position.
-        let cpu_argmax = cpu_vec[(prompt.len() - 1) * config.vocab_size
-            ..prompt.len() * config.vocab_size]
+        let cpu_argmax = cpu_vec
+            [(prompt.len() - 1) * config.vocab_size..prompt.len() * config.vocab_size]
             .iter()
             .enumerate()
             .max_by(|(_, a), (_, b)| a.total_cmp(b))
             .map(|(i, _)| i)
             .unwrap();
-        let metal_argmax = metal_vec[(prompt.len() - 1) * config.vocab_size
-            ..prompt.len() * config.vocab_size]
+        let metal_argmax = metal_vec
+            [(prompt.len() - 1) * config.vocab_size..prompt.len() * config.vocab_size]
             .iter()
             .enumerate()
             .max_by(|(_, a), (_, b)| a.total_cmp(b))
             .map(|(i, _)| i)
             .unwrap();
-        assert_eq!(cpu_argmax, metal_argmax, "greedy pick differs between backends");
+        assert_eq!(
+            cpu_argmax, metal_argmax,
+            "greedy pick differs between backends"
+        );
 
         // Decode: 3 single-token steps after prefill must stay in agreement.
         let mut cpu_next = cpu_argmax as u32;

@@ -183,12 +183,9 @@ version does not support.
 #### Conditions and measurement notes
 
 - Apple M4, 10-core CPU/GPU, 16 GB unified memory, macOS 27.2.1, arm64, Metal 4.
-- Axiom model: Llama 3.2 1B Instruct GGUF Q4_K_M, repository revision
-  `067b946cf014b7c697f3654f621d577a3e3afd1c`; SHA-256
-  `6f85a640a97cf2bf5b8e764087b1e83da0fdb51d7c9fab7d0fece9385611df83`.
+- Axiom model: Llama 3.2 1B Instruct GGUF Q4_K_M, repository revision.
 - vllm-mlx 0.6.0, MLX 0.32.5, mlx-lm 0.31.3, Python 3.12.14; model
-  `mlx-community/Llama-3.2-1B-Instruct-4bit`, revision
-  `08231374eeacb049a0eade7922910865b8fce912`.
+  `mlx-community/Llama-3.2-1B-Instruct-4bit`, revision.
 - Both used temperature 0, top-p 0.9, top-k 50, repetition penalty 1.1, and a
   64-token output cap. vllm-mlx prefix caching was disabled; model startup was
   excluded. The native macOS vllm-mlx server was used because the running

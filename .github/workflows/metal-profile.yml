@@ -1,0 +1,61 @@
+name: Metal profile (manual)
+
+on:
+  workflow_dispatch:
+    inputs:
+      model_path:
+        description: Absolute path to a local GGUF model on the self-hosted runner
+        required: true
+        type: string
+      prompt:
+        description: Prompt to profile
+        required: true
+        default: Explain quantum computing in one short paragraph.
+        type: string
+      max_tokens:
+        description: Maximum generated tokens
+        required: true
+        default: "64"
+        type: string
+      runs:
+        description: Number of measured runs after one warmup
+        required: true
+        default: "3"
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  profile:
+    name: Profile on Apple Silicon
+    # Register a trusted Apple Silicon runner with the custom `axiom-metal` label.
+    # Keep model weights outside the checkout so actions/checkout can clean safely.
+    runs-on: [self-hosted, macOS, ARM64, axiom-metal]
+    env:
+      MODEL_PATH: ${{ inputs.model_path }}
+      PROMPT: ${{ inputs.prompt }}
+      MAX_TOKENS: ${{ inputs.max_tokens }}
+      RUNS: ${{ inputs.runs }}
+      PROFILE_PATH: /tmp/axiom-profile-${{ github.run_id }}.json
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Run repeatable Metal profile
+        run: >-
+          cargo run --release --features metal --locked --bin profile_inference --
+          "$MODEL_PATH" testdata/tokenizer_llama.json
+          --prompt "$PROMPT"
+          --max-tokens "$MAX_TOKENS"
+          --temperature 0
+          --warmup 1
+          --runs "$RUNS"
+          --json "$PROFILE_PATH"
+          --quiet
+      - uses: actions/upload-artifact@v4
+        with:
+          name: axiom-metal-profile-${{ github.run_id }}
+          path: ${{ env.PROFILE_PATH }}
+          if-no-files-found: error
+          retention-days: 30

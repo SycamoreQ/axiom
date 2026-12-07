@@ -86,6 +86,11 @@ cc="1"
 name = "sampler_bench"
 harness = false
 
+[[bin]]
+name = "inspect_matmul"
+path = "src/bin/inspect_matmul.rs"
+required-features = ["metal"]
+
 # ------------------------------------------------------------------------------
 # Build profiles
 # ------------------------------------------------------------------------------

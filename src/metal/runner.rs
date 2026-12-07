@@ -700,6 +700,168 @@ impl<'a> MetalRunner<'a> {
         Ok(())
     }
 
+    /// Runs tiled causal prefill attention over contiguous [seq, heads, 64]
+    /// queries/output and [capacity, kv_heads, 64] key/value tensors.
+    pub fn prefill_flash_attention(
+        &self,
+        q: &MetalTensor,
+        k: &MetalTensor,
+        v: &MetalTensor,
+        out: &MetalTensor,
+        query_offset: usize,
+        n_heads: usize,
+        n_kv_heads: usize,
+        head_dim: usize,
+    ) -> Result<()> {
+        let invalid = |detail: String| {
+            MetalError::InvalidConfig(format!("prefill_flash_attention: {detail}"))
+        };
+        if head_dim != 64 {
+            return Err(invalid(format!("kernel requires head_dim=64, got {head_dim}")).into());
+        }
+        if n_heads == 0 || n_kv_heads == 0 || n_heads % n_kv_heads != 0 {
+            return Err(invalid(format!(
+                "invalid head counts n_heads={n_heads}, n_kv_heads={n_kv_heads}"
+            ))
+            .into());
+        }
+        for tensor in [k, v, out] {
+            crate::core::device::Device::check_same(
+                "prefill_flash_attention",
+                q.device(),
+                tensor.device(),
+            )?;
+        }
+
+        let q_dims = q.metal_shape().dims();
+        let seq_len = match q_dims {
+            [1, seq, heads, dim] if *heads == n_heads && *dim == head_dim => *seq,
+            [seq, heads, dim] if *heads == n_heads && *dim == head_dim => *seq,
+            _ => return Err(invalid(format!("Q must be [seq,{n_heads},{head_dim}] or [1,seq,{n_heads},{head_dim}], got {q_dims:?}" )).into()),
+        };
+        if seq_len == 0 {
+            return Err(invalid("query sequence must be non-empty".into()).into());
+        }
+        let expected_out = [seq_len, n_heads, head_dim];
+        if out.metal_shape().dims() != expected_out {
+            return Err(invalid(format!(
+                "output shape must be {expected_out:?}, got {:?}",
+                out.metal_shape().dims()
+            ))
+            .into());
+        }
+
+        let k_dims = k.metal_shape().dims();
+        let v_dims = v.metal_shape().dims();
+        if k_dims.len() != 3
+            || v_dims.len() != 3
+            || k_dims[1..] != [n_kv_heads, head_dim]
+            || v_dims != k_dims
+        {
+            return Err(invalid(format!("K and V must have matching [capacity,{n_kv_heads},{head_dim}] shapes, got K={k_dims:?}, V={v_dims:?}" )).into());
+        }
+        let kv_len = query_offset
+            .checked_add(seq_len)
+            .ok_or_else(|| invalid("query_offset + seq_len overflowed".into()))?;
+        if kv_len > k_dims[0] {
+            return Err(invalid(format!(
+                "query range ends at {kv_len}, beyond KV capacity {}",
+                k_dims[0]
+            ))
+            .into());
+        }
+        if q.metal_dtype() != DType::F32 || out.metal_dtype() != DType::F32 {
+            return Err(invalid(format!(
+                "Q and output must be F32, got Q={:?}, output={:?}",
+                q.metal_dtype(),
+                out.metal_dtype()
+            ))
+            .into());
+        }
+        if k.metal_dtype() != v.metal_dtype() || !matches!(k.metal_dtype(), DType::F32 | DType::F16)
+        {
+            return Err(invalid(format!(
+                "K and V must both be F32 or both F16, got K={:?}, V={:?}",
+                k.metal_dtype(),
+                v.metal_dtype()
+            ))
+            .into());
+        }
+
+        let contiguous = |dims: &[usize]| {
+            let mut strides = vec![1; dims.len()];
+            for i in (0..dims.len().saturating_sub(1)).rev() {
+                strides[i] = strides[i + 1] * dims[i + 1];
+            }
+            strides
+        };
+        let q_contiguous = contiguous(q_dims);
+        if q.metal_strides() != q_contiguous
+            || k.metal_strides() != contiguous(k_dims)
+            || v.metal_strides() != contiguous(v_dims)
+            || out.metal_strides() != contiguous(expected_out.as_slice())
+        {
+            return Err(invalid(
+                "Q, K, V, and output must be contiguous in their supported layouts".into(),
+            )
+            .into());
+        }
+
+        let as_u32 = |name: &str, value: usize| {
+            u32::try_from(value)
+                .map_err(|_| invalid(format!("{name}={value} exceeds Metal's u32 dispatch range")))
+        };
+        let (seq_len_u32, kv_len_u32, query_offset_u32, n_heads_u32, n_kv_heads_u32) = (
+            as_u32("seq_len", seq_len)?,
+            as_u32("kv_len", kv_len)?,
+            as_u32("query_offset", query_offset)?,
+            as_u32("n_heads", n_heads)?,
+            as_u32("n_kv_heads", n_kv_heads)?,
+        );
+        let scale = 1.0 / (head_dim as f32).sqrt();
+        let mut block_q = (*q.block()).clone();
+        block_q.offset_bytes += q.metal_offset();
+        let mut block_k = (*k.block()).clone();
+        block_k.offset_bytes += k.metal_offset();
+        let mut block_v = (*v.block()).clone();
+        block_v.offset_bytes += v.metal_offset();
+        let mut block_out = (*out.block()).clone();
+        block_out.offset_bytes += out.metal_offset();
+
+        match k.metal_dtype() {
+            DType::F32 => self.state.kernels.prefill_flash_attention_f32_kv_f32(
+                &self.encoder,
+                self.allocator,
+                &block_q,
+                &block_k,
+                &block_v,
+                &block_out,
+                seq_len_u32,
+                kv_len_u32,
+                query_offset_u32,
+                n_heads_u32,
+                n_kv_heads_u32,
+                scale,
+            )?,
+            DType::F16 => self.state.kernels.prefill_flash_attention_f32_kv_f16(
+                &self.encoder,
+                self.allocator,
+                &block_q,
+                &block_k,
+                &block_v,
+                &block_out,
+                seq_len_u32,
+                kv_len_u32,
+                query_offset_u32,
+                n_heads_u32,
+                n_kv_heads_u32,
+                scale,
+            )?,
+            _ => unreachable!("validated K/V dtype"),
+        }
+        Ok(())
+    }
+
     pub fn add_rms_norm(
         &self,
         x: &MetalTensor,
@@ -711,7 +873,12 @@ impl<'a> MetalRunner<'a> {
         // The fused kernel is F32-only. Silent dtype mismatches here would
         // bind F16 bytes to a `device float*` kernel and corrupt x in place —
         // fail loudly instead.
-        for (name, t) in [("x", x), ("residual", residual), ("weight", weight), ("norm_out", norm_out)] {
+        for (name, t) in [
+            ("x", x),
+            ("residual", residual),
+            ("weight", weight),
+            ("norm_out", norm_out),
+        ] {
             if t.metal_dtype() != DType::F32 {
                 return Err(MetalError::Internal(format!(
                     "add_rms_norm: {} is {:?} but the fused kernel is F32-only",
@@ -917,7 +1084,8 @@ impl<'a> MetalRunner<'a> {
         let vocab_size = *shape
             .dims()
             .last()
-            .ok_or_else(|| MetalError::Internal("empty shape".into()))? as u32;
+            .ok_or_else(|| MetalError::Internal("empty shape".into()))?
+            as u32;
         let num_rows = (shape.numel() / vocab_size as usize) as u32;
 
         if penalty != 1.0 || !banned_tokens.is_empty() {
