@@ -850,7 +850,11 @@ mod tests {
         // Spec decoding may legitimately overshoot max_new_tokens: a single
         // verification round can accept gamma tokens plus a bonus after
         // crossing the cap mid-round.
-        assert!(tokens.len() <= 20 + 8, "overshot by more than max gamma: {}", tokens.len());
+        assert!(
+            tokens.len() <= 20 + 8,
+            "overshot by more than max gamma: {}",
+            tokens.len()
+        );
         for &t in &tokens {
             assert!((t as usize) < 256);
         }
@@ -1011,7 +1015,10 @@ mod tests {
         let sum: f32 = probs.iter().sum();
         assert!((sum - 1.0).abs() < 1e-5);
         // top-2 of [1.0, 5.0, 3.0, 4.0, 2.0] keeps indices 1 (5.0) and 3 (4.0)
-        assert!(probs[1] > 0.0 && probs[3] > 0.0, "top-k survivors must keep mass");
+        assert!(
+            probs[1] > 0.0 && probs[3] > 0.0,
+            "top-k survivors must keep mass"
+        );
         assert_eq!(probs[0], 0.0);
         assert_eq!(probs[2], 0.0);
         assert_eq!(probs[4], 0.0);

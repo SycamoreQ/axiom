@@ -546,7 +546,9 @@ fn main() {
         sorted_profiles.sort_by(|a, b| {
             let diff_a = (a.decode_throughput_tok_s - dec_med).abs();
             let diff_b = (b.decode_throughput_tok_s - dec_med).abs();
-            diff_a.partial_cmp(&diff_b).unwrap_or(std::cmp::Ordering::Equal)
+            diff_a
+                .partial_cmp(&diff_b)
+                .unwrap_or(std::cmp::Ordering::Equal)
         });
 
         let mut med_profile = sorted_profiles.into_iter().next().unwrap();
